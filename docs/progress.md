@@ -60,8 +60,7 @@ Updated: 2026-12-27
 
 ## Currently active task
 
-- Stage 5, S5.9: inspect and commit the verified retrieval, persistence and
-  resumable workflow implementation. Stage 3 and Stage 4 are locally committed.
+- None within the completed Stages 1–5 scope.
 
 ## Pending tasks
 
@@ -170,11 +169,13 @@ Updated: 2026-12-27
   62 passed, 2 skipped. Ruff and `uv lock --check` passed; SQLite migration
   upgrade/drift check passed; PostgreSQL offline DDL rendered. Live API
   verification on `127.0.0.1:8765` passed with synthetic data; Uvicorn was
-  stopped. S5.9 remains pending final diff inspection and local commit.
+  stopped. Final Git diff review passed; no secrets, model weights, temporary
+  files or local databases were committed.
 - Stage 4 tasks S4.1–S4.7: structured evidence observations, late fusion,
   conflict/missing-information handling and modality-combination tests.
-- Stage 5 tasks S5.1–S5.8 completed; S5.9 is final staged review and commit.
-  This stage added hybrid retrieval, pgvector preparation, LangGraph
+- Stage 5 S5.1–S5.9 completed and committed as `9f4008f`
+  (`feat: add resumable retrieval and review workflows`). This stage added hybrid
+  retrieval, pgvector preparation, LangGraph
   workflow/resumption, endpoints, tests and final report.
 
 ## Files created or modified
@@ -279,7 +280,8 @@ Updated: 2026-12-27
 
 ## Exact next action
 
-1. Complete final staged-diff review and create the local Stage 5 checkpoint
-   commit. Keep `.tools/` caches and private SQLite verification data untracked.
-2. Preserve the unresolved Metal inference limitation. Never fetch MedGemma
-   until the user accepts its terms themselves.
+The requested Stages 1–5 work is complete and checkpointed. Preserve `.tools/`
+model/dependency caches and the documented limitations when resuming. Never fetch
+MedGemma until the user accepts its terms themselves. Real model inference still
+needs verification in a session with Metal access; PostgreSQL checkpointer
+durability needs a PostgreSQL service before it can be claimed.
