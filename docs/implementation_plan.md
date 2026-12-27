@@ -100,7 +100,7 @@ revision and license record or an explicit documented blocker; no paid inference
 - [x] S4.6 Test text-only, audio-only, image-only, text+audio, text+image, all
   modalities, missing modalities, conflicts, failed inference and invalid model
   output.
-- [ ] S4.7 Run tests/Ruff, update progress/report/architecture docs, and commit
+- [x] S4.7 Run tests/Ruff, update progress/report/architecture docs, and commit
   the verified stage locally.
 
 **Acceptance:** all fusion cases are deterministic and covered; provenance and
@@ -129,7 +129,7 @@ states remain distinct; failed/invalid input is routed to clarification or revie
 - [x] S5.7 Test retrieval ranking/provenance and graph transitions, resumption,
   invalid evidence, conflicts, bounded retries and review routing with no external
   service or model requirement.
-- [ ] S5.8 Update README, architecture, implementation report, environment and
+- [x] S5.8 Update README, architecture, implementation report, environment and
   dependency lock as needed; run all tests/Ruff and verify local endpoints.
 - [ ] S5.9 Inspect and create the final local stage commit; report actual
   functionality, simulations, model compatibility/resource findings, verification,

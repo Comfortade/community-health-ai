@@ -35,6 +35,9 @@ class Assessment(Base):
         JSON, nullable=False, default=list
     )
     clarification_questions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    retrieval_references: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
     structured_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     review_status: Mapped[AssessmentReviewStatus] = mapped_column(
         Enum(

@@ -60,9 +60,8 @@ Updated: 2026-12-27
 
 ## Currently active task
 
-- Stage 4, S4.7: commit the verified structured fusion layer and record its
-  checkpoint. Stage 3 is committed; real inference remains unverified because
-  this execution session has no Metal device.
+- Stage 5, S5.9: inspect and commit the verified retrieval, persistence and
+  resumable workflow implementation. Stage 3 and Stage 4 are locally committed.
 
 ## Pending tasks
 
@@ -134,8 +133,9 @@ Updated: 2026-12-27
   Twelve synthetic fusion tests passed and Ruff passed. Files:
   `backend/app/services/multimodal/fusion.py` and
   `tests/test_evidence_fusion.py`.
-- Stage 4 S4.7 remains pending: update architecture/report, run complete checks,
-  verify local API and create the local Stage 4 commit after Stage 3 is complete.
+- Stage 4 S4.7 completed and committed as `1212d4b`
+  (`feat: add structured multimodal evidence fusion`). Architecture and report
+  were updated; full tests and Ruff passed at the Stage 3–5 checkpoint.
 - Stage 5 S5.1 completed: added keyword ranking, optional vector similarity and
   reciprocal-rank fusion with section-level document/title/heading/version/
   license/checksum/source references. Deterministic hash vectors are explicitly
@@ -173,7 +173,8 @@ Updated: 2026-12-27
   stopped. S5.9 remains pending final diff inspection and local commit.
 - Stage 4 tasks S4.1–S4.7: structured evidence observations, late fusion,
   conflict/missing-information handling and modality-combination tests.
-- Stage 5 tasks S5.1–S5.9: hybrid retrieval, pgvector preparation, LangGraph
+- Stage 5 tasks S5.1–S5.8 completed; S5.9 is final staged review and commit.
+  This stage added hybrid retrieval, pgvector preparation, LangGraph
   workflow/resumption, endpoints, tests and final report.
 
 ## Files created or modified
@@ -203,7 +204,8 @@ Updated: 2026-12-27
 
 ## Dependencies installed
 
-- Runtime: Alembic 1.20.1, FastAPI 0.169.0, HTTPX 0.29.0, Pillow 13.0.0,
+- Runtime: Alembic 1.20.1, FastAPI 0.169.0, HTTPX 0.29.0, LangGraph 1.3.6,
+  langgraph-checkpoint-postgres 3.3.0, pgvector 0.5.1, Pillow 13.0.0,
   Psycopg/Psycopg binary 3.3.11, Pydantic 2.14.4, Pydantic Settings 2.16.4,
   SQLAlchemy 2.1.10, Uvicorn 0.58.0, `python-multipart` 0.0.37.
 - Optional `inference-mlx` extra: MLX 0.33.0, MLX-LM 0.32.2, MLX-VLM 0.8.6,
@@ -222,8 +224,10 @@ Updated: 2026-12-27
   `8d67396f7e2ab94181eb8c63b62115b2246b8299`: 967 MB safetensors plus three
   needed metadata files, Hub-verified; local weight SHA-256
   `9839fae97b82fc15d6a34f4cae6a7b48275fa243831ac93cbba789848cb04cf7`.
-- Qwen3.5-2B download is active and not yet counted as complete. All cache files
-  are under ignored `.tools/hf-cache`; no weights are tracked by Git.
+- Qwen3.5-2B revision `15852e8c16360a2fea060d615a32b45270f8a8fc`: 4.55 GB
+  safetensors plus eight needed metadata/index files, Hub-verified; local weight
+  SHA-256 `aa33250c4fc64891ddfaba3a314fd9542ea371843c387178b425fbcc5ed680b1`.
+  All cache files are under ignored `.tools/hf-cache`; no weights are tracked.
 - MedGemma: not downloaded; gated terms remain unaccepted.
 
 ## Stage 3 model and resource notes
@@ -275,8 +279,7 @@ Updated: 2026-12-27
 
 ## Exact next action
 
-1. Inspect the Stage 4 fusion diff and create its local checkpoint commit.
-2. Commit Stage 5 retrieval/workflow changes at their
-   verified boundaries, updating this file after each checkpoint.
-3. Preserve the unresolved Metal inference limitation. Never fetch MedGemma
+1. Complete final staged-diff review and create the local Stage 5 checkpoint
+   commit. Keep `.tools/` caches and private SQLite verification data untracked.
+2. Preserve the unresolved Metal inference limitation. Never fetch MedGemma
    until the user accepts its terms themselves.

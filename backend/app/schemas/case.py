@@ -76,6 +76,7 @@ class AssessmentRead(BaseModel):
     missing_information: list[str]
     conflicting_observations: list[dict[str, object]]
     clarification_questions: list[str]
+    retrieval_references: list[dict[str, object]]
     structured_summary: str | None
     review_status: AssessmentReviewStatus
     provisional_urgency: ProvisionalUrgency

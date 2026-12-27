@@ -14,6 +14,7 @@ from app.models.enums import (
     SuspectedInjuryCategory,
 )
 from app.models.evidence import EvidenceItem
+from app.models.knowledge import KnowledgeSectionRecord, KnowledgeSourceRecord
 from app.models.patient import Patient
 from app.models.patient_case import PatientCase
 
@@ -26,6 +27,8 @@ __all__ = [
     "CaseStatus",
     "EvidenceItem",
     "EvidenceModality",
+    "KnowledgeSectionRecord",
+    "KnowledgeSourceRecord",
     "Patient",
     "PatientCase",
     "PreferredLanguage",

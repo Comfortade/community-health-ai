@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models import (
     Assessment,
+    AssessmentReviewStatus,
     CaseEvent,
     CaseEventType,
     CaseStatus,
@@ -19,12 +20,22 @@ from app.models import (
     Patient,
     PatientCase,
     ProcessingStatus,
+    ProvisionalUrgency,
 )
 from app.schemas.case import PatientCaseCreate, PatientCaseRead
 from app.schemas.event import CaseEventRead
 from app.schemas.evidence import EvidenceRead, EvidenceTextCreate
 from app.schemas.patient import PatientCreate, PatientRead
 from app.schemas.status import HealthResponse, StatusResponse
+from app.schemas.workflow import (
+    AssessmentResponse,
+    CaseStatusResponse,
+    CaseWorkflowRequest,
+    CaseWorkflowResponse,
+)
+from app.services.multimodal.fusion import EvidenceObservation
+from app.services.orchestration.workflow import run_case_workflow
+from app.services.retrieval.search import RetrievalResult
 from app.services.storage import (
     PrivateFileStorage,
     UploadTooLargeError,
@@ -129,6 +140,211 @@ def get_case(
     if case is None:
         raise HTTPException(status_code=404, detail="case not found")
     return case
+
+
+def _process_case_observations(
+    case_id: UUID,
+    request: CaseWorkflowRequest,
+    database: Session,
+    settings: Settings,
+) -> CaseWorkflowResponse:
+    """Run validated synthetic evidence through the resumable workflow."""
+    case = database.get(PatientCase, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    try:
+        state = run_case_workflow(
+            case_id=case_id,
+            incoming_observations=[item.model_dump(mode="json") for item in request.observations],
+            database_url=settings.database_url,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="case workflow could not run; verify local workflow and database configuration",
+        ) from exc
+
+    assessment = case.assessment
+    if assessment is None:
+        assessment = Assessment(case_id=case.id)
+        case.assessment = assessment
+        database.add(assessment)
+
+    observations = [
+        EvidenceObservation.model_validate(item) for item in state.get("observations", [])
+    ]
+    observation_data = [item.model_dump(mode="json") for item in observations]
+    history_concepts = {"mechanism", "onset", "duration"}
+    assessment.consolidated_symptoms = [
+        item
+        for item in observation_data
+        if item["modality"] != EvidenceModality.IMAGE.value
+        and item["normalized_concept"] not in history_concepts
+    ]
+    assessment.visual_observations = [
+        item for item in observation_data if item["modality"] == EvidenceModality.IMAGE.value
+    ]
+    assessment.injury_history = [
+        item
+        for item in observation_data
+        if item["normalized_concept"] in history_concepts
+    ]
+    assessment.retrieval_references = state.get("retrieval_results", [])
+    assessment.missing_information = state.get("missing_information", [])
+    assessment.conflicting_observations = state.get("conflicts", [])
+    assessment.clarification_questions = state.get("clarification_questions", [])
+    assessment.structured_summary = state.get("assessment", {}).get(
+        "structured_summary",
+        "Evidence is awaiting clarification before professional review.",
+    )
+    assessment.review_status = (
+        AssessmentReviewStatus.AWAITING_CLARIFICATION
+        if state["workflow_status"] == "awaiting_clarification"
+        else AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW
+    )
+    assessment.provisional_urgency = ProvisionalUrgency.UNASSESSED
+    previous_status = case.assessment_status
+    case.assessment_status = CaseStatus(state["workflow_status"])
+    case.events.append(
+        CaseEvent(
+            event_type=(
+                CaseEventType.CLARIFICATION_REQUESTED
+                if case.assessment_status is CaseStatus.AWAITING_CLARIFICATION
+                else CaseEventType.ASSESSMENT_UPDATED
+            ),
+            previous_status=previous_status,
+            new_status=case.assessment_status,
+            actor="workflow",
+        )
+    )
+    database.add(case)
+    database.commit()
+
+    return CaseWorkflowResponse(
+        case_id=case.id,
+        status=case.assessment_status,
+        observation_count=len(observations),
+        missing_information=assessment.missing_information,
+        conflicts=assessment.conflicting_observations,
+        clarification_questions=assessment.clarification_questions,
+        clarification_attempts=state.get("clarification_attempts", 0),
+        professional_review_required=True,
+        provisional_urgency="unassessed",
+    )
+
+
+@router.post(
+    "/api/v1/cases/{case_id}/process",
+    response_model=CaseWorkflowResponse,
+    tags=["workflow"],
+)
+def process_case(
+    case_id: UUID,
+    request: CaseWorkflowRequest,
+    database: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> CaseWorkflowResponse:
+    """Validate and process synthetic structured evidence for a case."""
+    return _process_case_observations(case_id, request, database, settings)
+
+
+@router.post(
+    "/api/v1/cases/{case_id}/clarifications",
+    response_model=CaseWorkflowResponse,
+    tags=["workflow"],
+)
+def submit_case_clarification(
+    case_id: UUID,
+    request: CaseWorkflowRequest,
+    database: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> CaseWorkflowResponse:
+    """Resume a paused case with new validated synthetic evidence."""
+    case = database.get(PatientCase, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    if case.assessment_status is not CaseStatus.AWAITING_CLARIFICATION:
+        raise HTTPException(status_code=409, detail="case is not awaiting clarification")
+    return _process_case_observations(case_id, request, database, settings)
+
+
+@router.get(
+    "/api/v1/cases/{case_id}/assessment",
+    response_model=AssessmentResponse,
+    tags=["assessments"],
+)
+def get_case_assessment(
+    case_id: UUID,
+    database: Annotated[Session, Depends(get_db)],
+) -> AssessmentResponse:
+    """Return the consolidated evidence and review requirements."""
+    case = database.get(PatientCase, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    assessment = case.assessment
+    if assessment is None:
+        raise HTTPException(status_code=404, detail="assessment not found")
+    observation_items = [
+        *assessment.consolidated_symptoms,
+        *assessment.visual_observations,
+        *assessment.injury_history,
+    ]
+    observations_by_id = {item["observation_id"]: item for item in observation_items}
+    observations = [
+        EvidenceObservation.model_validate(item)
+        for item in observations_by_id.values()
+    ]
+    references = [
+        RetrievalResult.model_validate(item)
+        for item in assessment.retrieval_references
+    ]
+    return AssessmentResponse(
+        case_id=case.id,
+        status=case.assessment_status,
+        reported_symptoms=[
+            EvidenceObservation.model_validate(item) for item in assessment.consolidated_symptoms
+        ],
+        suspected_injury_categories=case.suspected_injury_categories,
+        multimodal_observations=observations,
+        missing_information=assessment.missing_information,
+        conflicting_observations=assessment.conflicting_observations,
+        clarification_questions=assessment.clarification_questions,
+        references=references,
+        clinician_summary=assessment.structured_summary or "",
+        professional_review_required=assessment.review_status
+        in {
+            AssessmentReviewStatus.AWAITING_CLARIFICATION,
+            AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW,
+        },
+        provisional_urgency="unassessed",
+    )
+
+
+@router.get(
+    "/api/v1/cases/{case_id}/status",
+    response_model=CaseStatusResponse,
+    tags=["cases"],
+)
+def get_case_status(
+    case_id: UUID,
+    database: Annotated[Session, Depends(get_db)],
+) -> CaseStatusResponse:
+    """Return workflow status separately from unassessed clinical urgency."""
+    case = database.get(PatientCase, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="case not found")
+    assessment = case.assessment
+    return CaseStatusResponse(
+        case_id=case.id,
+        status=case.assessment_status,
+        professional_review_required=assessment is not None
+        and assessment.review_status
+        in {
+            AssessmentReviewStatus.AWAITING_CLARIFICATION,
+            AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW,
+        },
+        provisional_urgency="unassessed",
+    )
 
 
 def get_upload_storage(settings: Settings = Depends(get_settings)) -> PrivateFileStorage:
