@@ -1,0 +1,78 @@
+# Approved model and runtime review
+
+Reviewed 2026-12-27 for the configured CPython 3.11.18 environment on Apple
+Silicon ARM64 (M5, 16 GB unified memory). Repository revisions and sizes below
+were checked against the Hugging Face repository pages on this date. No weights
+were downloaded and no gated terms were accepted during this review.
+
+## Model inventory
+
+| Purpose | Approved repository and revision | License/access | Files and approximate size | Local runtime assessment |
+|---|---|---|---|---|
+| English ASR | [`openai/whisper-small`](https://huggingface.co/openai/whisper-small/tree/973afd24965f72e36ca33b3055d56a652f456b4d), revision `973afd24965f72e36ca33b3055d56a652f456b4d` | Apache-2.0 metadata; public, ungated | Safetensors weights about 967 MB, plus tokenizer/config | `mlx-whisper` runs Whisper on Apple Silicon and can load a local MLX-converted checkpoint. Keep the checkpoint in HF cache and converted artifacts in ignored `.tools/` storage. The package documentation calls for ffmpeg; `ffmpeg` is not currently on PATH. Do not install it system-wide. WAV input can be used without adding a system tool; an optional project-local ffmpeg package can be evaluated for other formats. |
+| Nigerian Pidgin ASR | [`Africanvoice/african_voices_naija_small`](https://huggingface.co/Africanvoice/african_voices_naija_small/tree/8d67396f7e2ab94181eb8c63b62115b2246b8299), revision `8d67396f7e2ab94181eb8c63b62115b2246b8299` | Apache-2.0; public, ungated | Safetensors weights about 967 MB, plus tokenizer/config | Whisper Small fine-tune. Convert the exact approved checkpoint to MLX format with the same ASR runtime; do not replace it with a different Pidgin model. |
+| Language understanding | [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc), revision `15852e8c16360a2fea060d615a32b45270f8a8fc` | Apache-2.0; public, ungated | BF16 safetensors shard about 4.55 GB; full repository about 4.57 GB | `mlx-lm` supports Qwen3.5 and Apple Silicon. Use local 4-bit conversion for inference if quality and schema checks permit. Conversion needs temporary room for source and converted files and memory for loading the source; run this sequentially and unload other models. Keep context/output limits modest on 16 GB unified memory. |
+| Visual evidence | [`google/medgemma-1.5-4b-it`](https://huggingface.co/google/medgemma-1.5-4b-it) | Health AI Developer Foundations terms; gated and requires an authenticated user to review/accept terms | The upstream card lists BF16 shard files totaling roughly 8.6 GB. A public MLX Community 4-bit conversion is about 3.4 GB but carries the same gated license. | MLX-VLM conversion/inference is available for this Gemma 3 family and the converted model is listed in the MLX Community. Do not fetch either upstream or converted weights until the user accepts the original terms through their own account. 4-bit should fit model memory more comfortably than BF16, but image-resolution activations and generation add memory use. The current project uses a mock adapter until access is available. |
+
+Model artifact sizes are repository file sizes, not guaranteed peak memory. Actual
+runtime memory also includes the OS, tokenizer, image/audio buffers, context/KV
+cache and temporary conversion allocations. The Mac has 125 GiB free in the
+project volume at review time. Plan sequential loading and explicit unloads;
+avoid loading all four models concurrently.
+
+## Download ledger
+
+| Repository | Revision | Result | Verification | Cache location |
+|---|---|---|---|---|
+| `openai/whisper-small` | `973afd24965f72e36ca33b3055d56a652f456b4d` | Downloaded the 967 MB safetensors file plus 10 required config/tokenizer files; skipped five unrelated repository artifacts. | `hf cache verify` checked 11 cached files against the Hub. Local SHA-256 for `model.safetensors`: `1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b`. | `.tools/hf-cache/models--openai--whisper-small/snapshots/973afd24965f72e36ca33b3055d56a652f456b4d` |
+| `Africanvoice/african_voices_naija_small` | `8d67396f7e2ab94181eb8c63b62115b2246b8299` | Downloaded the 967 MB safetensors file plus three config/tokenizer files; skipped two other repository files. | `hf cache verify` checked all four cached files against the Hub. Local SHA-256 for `model.safetensors`: `9839fae97b82fc15d6a34f4cae6a7b48275fa243831ac93cbba789848cb04cf7`. | `.tools/hf-cache/models--Africanvoice--african_voices_naija_small/snapshots/8d67396f7e2ab94181eb8c63b62115b2246b8299` |
+| `Qwen/Qwen3.5-2B` | `15852e8c16360a2fea060d615a32b45270f8a8fc` | Downloaded the 4.55 GB safetensors shard and eight required metadata/index files. | `hf cache verify` checked 9 present files against the pinned revision; four other repository files are not cached. Local SHA-256 for the weight shard: `aa33250c4fc64891ddfaba3a314fd9542ea371843c387178b425fbcc5ed680b1`. | `.tools/hf-cache/models--Qwen--Qwen3.5-2B/snapshots/15852e8c16360a2fea060d615a32b45270f8a8fc` |
+| `google/medgemma-1.5-4b-it` | Gated; no revision selected for download | Blocked pending the user’s own acceptance of Health AI Developer Foundations terms. | No access attempted. | Not downloaded |
+
+The model cache is under ignored `.tools/` and is intentionally not committed.
+
+## Runtime and safety decisions
+
+- Keep core API dependencies separate from optional `mlx-whisper`, `mlx-lm` and
+  `mlx-vlm` runtime dependencies. The observed MLX packages support Python 3.11
+  and Apple Silicon. The optional extra is resolved and locked at MLX-LM 0.32.2,
+  MLX-VLM 0.8.6 and MLX-Whisper 0.4.3 (MLX/MLX-Metal 0.33.0). Python 3.11
+  package resolution succeeded. A direct runtime import check in this execution
+  session failed because no Metal device is exposed to the process; actual model
+  inference must be verified in a macOS session with Metal access.
+- These current package releases bring extra dependencies, including
+  Transformers and a 125 MB PyTorch wheel (on this Python 3.11 ARM64 target),
+  even though the selected inference paths are MLX. They remain confined to the
+  optional extra and are not imported by the core API. Do not build a separate
+  Transformers inference adapter unless the selected MLX route proves
+  incompatible with an approved model.
+- Use the approved original repository revisions as source weights. A local MLX
+  conversion/quantization is a format change of the same model, not a model
+  substitution. Record the conversion command/version and output digest.
+- Model loading must be lazy and serialized. The API and default tests must work
+  when optional MLX packages and model weights are absent.
+- Preserve the raw ASR transcript and make any correction an explicit patient
+  confirmation. Qwen outputs must be parsed into a Pydantic schema and retain
+  source text and offsets/references. Vision output is restricted to visible
+  findings and image limitations; no diagnosis or severity inference.
+- Whisper can hallucinate words, and low-resource language accuracy can be
+  uneven. Do not treat transcripts as verified patient statements until the
+  patient confirms them. Pidgin output should be surfaced for correction.
+- MedGemma’s model card requires independent verification. The platform must
+  present visual extraction as preliminary evidence and require professional
+  review; it cannot produce autonomous urgency or a diagnosis.
+- Repository revision and license status were checked before download. African
+  Voices is pinned to full revision `8d67396f7e2ab94181eb8c63b62115b2246b8299`.
+  A gated model is not considered approved for download merely because a
+  public quantized conversion exists.
+
+## Sources
+
+- [Whisper Small model card and revision](https://huggingface.co/openai/whisper-small/tree/973afd24965f72e36ca33b3055d56a652f456b4d)
+- [MLX Whisper package and local model API](https://pypi.org/project/mlx-whisper/)
+- [African Voices Naija Small card and files](https://huggingface.co/Africanvoice/african_voices_naija_small/tree/8d67396f7e2ab94181eb8c63b62115b2246b8299)
+- [Qwen3.5-2B card, revision and files](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc)
+- [MLX-LM package and supported model runtime](https://pypi.org/project/mlx-lm/)
+- [MedGemma 1.5 original card and gated terms](https://huggingface.co/google/medgemma-1.5-4b-it)
+- [MedGemma 1.5 MLX 4-bit conversion and inherited license](https://huggingface.co/mlx-community/medgemma-1.5-4b-it-4bit)
+- [MLX-VLM package and Apple Silicon runtime](https://pypi.org/project/mlx-vlm/)

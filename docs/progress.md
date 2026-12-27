@@ -10,6 +10,8 @@ Updated: 2026-12-27
 - Git repository initialized locally; no remote configured and nothing pushed.
 - Verified checkpoint commit created: `dc6600b`
   (`chore: checkpoint backend foundation and recovery plan`).
+- Stage 2 verified local commit created: `abaa7c4`
+  (`feat: add synthetic patient intake and evidence APIs`).
 - Resumable-development safeguards added in `AGENTS.md`, this file and
   `docs/implementation_plan.md`.
 - Reverified Stage 1: Pytest 4 passed; Ruff passed; `uv lock --check` passed;
@@ -58,16 +60,111 @@ Updated: 2026-12-27
 
 ## Currently active task
 
-- Stage 2 verified checkpoint: inspect and commit the completed Stage 2 diff.
-  Then start Stage 3 S3.1 by checking the approved model cards, licenses/access,
-  model revisions, artifact sizes and local runtime compatibility.
+- Stage 3, S3.10: inspect and commit the verified provider layer. Model files and
+  docs are verified; real inference remains blocked by unavailable Metal access.
 
 ## Pending tasks
 
-- Stage 2 verified checkpoint commit is pending; Stages 3–5 remain pending.
-- Stage 3 tasks S3.1–S3.10: inspect approved model cards/licensing/runtime
-  compatibility, provider interfaces, optional inference dependencies, model
-  manager, structured adapters, gated-access handling and tests.
+- Stage 3 S3.1–S3.3 completed: official cards, licenses, repository revisions,
+  artifact sizes and runtime options reviewed; details and source links are in
+  `docs/models.md`. Whisper Small and African Voices use MLX Whisper, Qwen3.5-2B
+  uses MLX-LM with optional local 4-bit conversion, and MedGemma uses MLX-VLM
+  only after user-side acceptance of its gated terms. The African Voices HEAD
+  observed is `8d67396`; Whisper and Qwen revisions are pinned in the model
+  review. English Whisper is downloaded and verified. `ffmpeg` is not installed
+  on PATH; WAV input remains suitable during initial inference checks.
+- Stage 3 S3.4 completed: added the `inference-mlx` optional extra and updated
+  `uv.lock` using the existing Python 3.11 `.venv`; core dependencies remain
+  separate. Installed MLX 0.33.0, MLX-LM 0.32.2, MLX-VLM 0.8.6 and MLX-Whisper
+  0.4.3 plus their dependencies into `.venv`; no model weights were fetched.
+  Resolution brought Transformers 5.27.1 and PyTorch 2.16.0 transitively
+  (PyTorch wheel 125 MB), along with other optional support packages. No system
+  software was installed. A read-only import attempt failed with MLX reporting
+  “No Metal device available” in this headless/sandboxed execution session, so
+  GPU inference remains unverified here. Runtime package details are documented
+  in `docs/models.md`.
+- Stage 3 S3.5 completed: added Pydantic-validated contracts and protocols for
+  speech, language extraction, vision and embeddings, with deterministic mock
+  providers. Transcript results remain raw and separate from future patient
+  corrections; language facts carry exact source text, offsets and evidence IDs;
+  vision results reject diagnostic/severity wording. Six focused tests and Ruff
+  passed. Files: `backend/app/services/multimodal/contracts.py`, `mock.py`, and
+  `tests/test_multimodal_contracts.py`.
+- Stage 3 S3.6 completed: added lazy provider registration/loading, a global
+  sequential inference lock, bounded async calls, sanitized failures, explicit
+  unload/unload-all and latency/process-peak-memory measurements. Ten focused
+  tests and Ruff passed across S3.5–S3.6. Files include
+  `backend/app/services/multimodal/manager.py` and
+  `tests/test_model_manager.py`.
+- Stage 3 S3.7 completed: added local MLX adapters for English Whisper Small,
+  African Voices Pidgin Whisper Small, Qwen3.5-2B and gated MedGemma 1.5 4B.
+  Speech routing selects by `en`/`pcm`; patient corrections are returned
+  separately from ASR output. Qwen extraction parses JSON and validates source
+  spans. Vision output validation rejects diagnostic/severity wording. MLX
+  imports and model loading are lazy, and adapters require local paths to avoid
+  implicit Hub downloads. Four adapter tests and Ruff passed (14 focused total).
+- Stage 3 S3.8 completed: English `openai/whisper-small` was downloaded from
+  revision `973afd24965f72e36ca33b3055d56a652f456b4d` to ignored `.tools/`.
+  Hub cache verification checked 11 present files; five unrelated artifacts
+  were intentionally omitted. Safetensors is 967 MB with local SHA-256
+  `1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b`.
+  See `docs/models.md` for the cache path. African Voices Naija Small was
+  downloaded from full revision `8d67396f7e2ab94181eb8c63b62115b2246b8299`;
+  `hf cache verify` checked four files and local SHA-256 is
+  `9839fae97b82fc15d6a34f4cae6a7b48275fa243831ac93cbba789848cb04cf7`.
+  Qwen3.5-2B revision `15852e8c16360a2fea060d615a32b45270f8a8fc` is downloaded;
+  Hub cache verification checked 9 files, with four unrelated repository files
+  omitted. Its safetensors SHA-256 is
+  `aa33250c4fc64891ddfaba3a314fd9542ea371843c387178b425fbcc5ed680b1`.
+  MedGemma remains gated. S3.9 has mock-based tests
+  and an opt-in, separately marked Qwen MLX smoke test (skips unless
+  `CHAI_QWEN_MLX_PATH` points to a local converted checkpoint). S3.10 (Metal smoke
+  check where hardware permits, complete checks and Stage 3 commit) remains pending.
+- Stage 4 S4.1–S4.6 completed: added modality-independent evidence observations
+  with source IDs, source spans, model/revision, limitations and verification
+  state; deterministic late fusion normalizes aliases while retaining every raw
+  observation, marks exact duplicates, detects positive/negative conflicts,
+  and asks clarifying questions for unknown/unavailable/missing information.
+  Twelve synthetic fusion tests passed and Ruff passed. Files:
+  `backend/app/services/multimodal/fusion.py` and
+  `tests/test_evidence_fusion.py`.
+- Stage 4 S4.7 remains pending: update architecture/report, run complete checks,
+  verify local API and create the local Stage 4 commit after Stage 3 is complete.
+- Stage 5 S5.1 completed: added keyword ranking, optional vector similarity and
+  reciprocal-rank fusion with section-level document/title/heading/version/
+  license/checksum/source references. Deterministic hash vectors are explicitly
+  test-only. Four retrieval tests and Ruff passed. Files:
+  `backend/app/services/retrieval/search.py` and `tests/test_retrieval.py`.
+- Stage 5 S5.2 completed: added `pgvector` 0.5.1, versioned source/section
+  SQLAlchemy records and an Alembic migration enabling PostgreSQL’s vector
+  extension with dimension-unbounded vector columns. Source URL, version,
+  license, checksum and synthetic-fixture metadata are retained. PostgreSQL
+  migration SQL rendered, and SQLite migration upgrade passed. No authoritative
+  documents were ingested and no vector index was created because a production
+  embedding model/dimension is not approved yet.
+- Stage 5 S5.3–S5.4 completed: installed LangGraph 1.3.6 and the Postgres
+  checkpointer 3.3.0. The graph has explicit intake validation, modality output
+  validation, evidence fusion, missing-information detection, retrieval,
+  clarification pause, assessment consolidation and professional-review flag
+  nodes. A Postgres checkpointer uses the case UUID as its thread ID; isolated
+  tests use an in-memory saver. Clarification attempts are capped at two by
+  default, and resumption appends new observations. Clinical urgency remains
+  `unassessed`.
+- Stage 5 S5.5–S5.6 completed: added process, clarification-resume, assessment
+  and case-status routes. Assessment output includes source-bearing observations,
+  patient-supplied suspected categories, missing/conflicting information,
+  references, a bounded evidence summary, professional-review requirement and
+  unassessed urgency. No emergency or hospital action is connected.
+- Stage 5 S5.7 completed: retrieval and graph/API tests cover ranking/provenance,
+  multimodal conflict clarification, resumption, invalid evidence, bounded loops,
+  professional review and unassessed urgency. Ten focused graph/API tests passed;
+  Ruff passed.
+- Stage 5 S5.8 completed: README, architecture, model review and implementation
+  report distinguish implemented behavior, simulations and blockers. Full suite:
+  62 passed, 2 skipped. Ruff and `uv lock --check` passed; SQLite migration
+  upgrade/drift check passed; PostgreSQL offline DDL rendered. Live API
+  verification on `127.0.0.1:8765` passed with synthetic data; Uvicorn was
+  stopped. S5.9 remains pending final diff inspection and local commit.
 - Stage 4 tasks S4.1–S4.7: structured evidence observations, late fusion,
   conflict/missing-information handling and modality-combination tests.
 - Stage 5 tasks S5.1–S5.9: hybrid retrieval, pgvector preparation, LangGraph
@@ -83,6 +180,19 @@ Updated: 2026-12-27
   and marked PostgreSQL tests; Pillow and multipart dependencies.
 - Recovery files: `AGENTS.md`, `docs/implementation_plan.md`,
   `docs/progress.md`, and the baseline `docs/implementation_report.md`.
+- Stage 3 model review: `docs/models.md` records approved model revisions,
+  artifact sizes/formats, license/access status, local runtime choices, storage
+  and RAM limits, safety constraints and source links.
+- Stage 3 provider layer: `backend/app/services/multimodal/contracts.py`,
+  `mock.py` and `adapters.py`; lifecycle: `manager.py`; focused tests are in
+  `tests/test_multimodal_contracts.py`, `test_model_manager.py` and
+  `test_multimodal_adapters.py`.
+- Stage 4 fusion: `backend/app/services/multimodal/fusion.py` and
+  `tests/test_evidence_fusion.py`.
+- Stage 5 retrieval/workflow: retrieval service, LangGraph workflow, workflow
+  schemas/routes, knowledge model and two migrations; tests cover retrieval,
+  workflow and API resumption. Optional local Qwen smoke test is in
+  `tests/test_local_model_smoke.py`.
 - `frontend/.gitkeep` and `data/.gitkeep` retain planned empty directories.
 
 ## Dependencies installed
@@ -90,13 +200,39 @@ Updated: 2026-12-27
 - Runtime: Alembic 1.20.1, FastAPI 0.169.0, HTTPX 0.29.0, Pillow 13.0.0,
   Psycopg/Psycopg binary 3.3.11, Pydantic 2.14.4, Pydantic Settings 2.16.4,
   SQLAlchemy 2.1.10, Uvicorn 0.58.0, `python-multipart` 0.0.37.
+- Optional `inference-mlx` extra: MLX 0.33.0, MLX-LM 0.32.2, MLX-VLM 0.8.6,
+  MLX-Whisper 0.4.3; transitive packages include Transformers 5.27.1 and PyTorch
+  2.16.0. These are installed only in the project `.venv`, not system-wide.
 - Development: Pytest 9.2.0 and Ruff 0.17.8.
 - uv 0.14.0 and CPython 3.11.18 remain project-local under ignored `.tools/`;
   the configured `.venv` uses Python 3.11.18.
 
 ## Models downloaded
 
-- None.
+- `openai/whisper-small` revision `973afd24965f72e36ca33b3055d56a652f456b4d`:
+  967 MB safetensors plus 10 needed metadata files, Hub-verified; local weight
+  SHA-256 `1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b`.
+- `Africanvoice/african_voices_naija_small` revision
+  `8d67396f7e2ab94181eb8c63b62115b2246b8299`: 967 MB safetensors plus three
+  needed metadata files, Hub-verified; local weight SHA-256
+  `9839fae97b82fc15d6a34f4cae6a7b48275fa243831ac93cbba789848cb04cf7`.
+- Qwen3.5-2B download is active and not yet counted as complete. All cache files
+  are under ignored `.tools/hf-cache`; no weights are tracked by Git.
+- MedGemma: not downloaded; gated terms remain unaccepted.
+
+## Stage 3 model and resource notes
+
+- Device/runtime reviewed: Apple Silicon ARM64 M5, 16 GB unified memory;
+  CPython 3.11.18; 125 GiB free on the project volume at review time.
+- Three model repositories are public and ungated. MedGemma and its 4-bit MLX
+  conversion inherit Health AI Developer Foundations gated terms; do not accept
+  those terms or download either repository without the user’s own acceptance.
+- Expected raw artifacts: each Whisper checkpoint about 967 MB; Qwen3.5-2B
+  repository about 4.57 GB; MedGemma source about 8.6 GB or gated 4-bit MLX
+  conversion about 3.4 GB. These are file sizes, not peak runtime memory.
+- Inference must load sequentially and unload after use on this 16 GB device.
+  Qwen should use a local 4-bit conversion if its schema extraction quality is
+  acceptable. The converted copy needs additional temporary disk space.
 
 ## Tests and checks
 
@@ -105,17 +241,37 @@ Updated: 2026-12-27
   test skipped because `TEST_DATABASE_URL` is unset. One upstream Starlette
   deprecation warning remains for the HTTPX-based TestClient.
 - Ruff: passed after formatting the generated migration.
+- Stage 3 dependency resolution/install: completed for Python 3.11. An MLX import
+  probe did not pass because the current headless execution environment has no
+  Metal device; this does not establish that the user’s interactive Mac session
+  lacks Metal, but requires a real-device smoke check before claiming inference.
 - uv lock consistency and Alembic SQLite migration/drift checks: passed.
 - Stage 2 live local API verification passed; Uvicorn stopped.
+- Stage 3 provider contracts, manager and adapters: 14 focused tests passed;
+  Ruff passed.
+- Stage 4 fusion: 12 synthetic tests passed; Ruff passed.
+- Full suite after Stages 3–5 implementation: 62 passed, 2 skipped. Ruff and
+  `uv lock --check` passed. The optional local model test is expected to skip
+  unless a converted Qwen checkpoint is explicitly provided.
 
 ## Blockers
 
 - None for Stage 1 or recovery documentation.
-- Stage 3 model access/license status and runtime compatibility have not yet been
-  inspected. Do not accept gated terms or download model artifacts until the
-  individual model checks are complete.
+- MedGemma weights remain blocked until the user reviews and accepts the Health
+  AI Developer Foundations terms in their own account. Continue all work using
+  the deterministic mock vision adapter until then.
+- The project environment does not currently have `ffmpeg` on PATH. Do not add
+  system-wide software; use WAV for initial tests and evaluate a project-local
+  decoder dependency for MP3/FLAC/OGG before enabling those formats for ASR.
+- The current tool execution session has no accessible Metal device. Continue
+  deterministic adapters and tests; request/perform a local model smoke test
+  only in an environment where macOS Metal is available.
 
 ## Exact next action
 
-1. Inspect the final Stage 2 staged diff, create its verified local commit, then
-   resume with the official model/repository/license/runtime inspection in S3.1.
+1. Inspect the complete working diff and stage only intended Stage 3 files; create
+   a local Stage 3 checkpoint commit after checking tests and docs.
+2. Commit Stage 4 fusion changes and Stage 5 retrieval/workflow changes at their
+   verified boundaries, updating this file after each checkpoint.
+3. Preserve the unresolved Metal inference limitation. Never fetch MedGemma
+   until the user accepts its terms themselves.

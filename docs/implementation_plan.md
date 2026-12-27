@@ -51,29 +51,29 @@ autogeneration produces no unexpected schema diff; Ruff passes.
 
 ## Stage 3 — Model integration and inference
 
-- [ ] S3.1 Inspect official model cards, licenses/access requirements, revisions,
+- [x] S3.1 Inspect official model cards, licenses/access requirements, revisions,
   artifact sizes, supported formats, Python compatibility and Apple Silicon
   runtimes for all four approved model IDs. Record sources and evidence.
-- [ ] S3.2 Check each model’s license/access status. Do not accept terms or use
+- [x] S3.2 Check each model’s license/access status. Do not accept terms or use
   credentials on the user’s behalf. Continue work for any model blocked by access.
-- [ ] S3.3 Select compatible local runtime paths, preferring MLX when supported;
+- [x] S3.3 Select compatible local runtime paths, preferring MLX when supported;
   use a Transformers adapter only where the approved model lacks suitable MLX
   support. Document runtime and memory limits for this M5/16 GB/ARM64 Mac.
-- [ ] S3.4 Add separate optional inference dependency groups/extras; keep the core
+- [x] S3.4 Add separate optional inference dependency groups/extras; keep the core
   backend install free of large ML frameworks.
-- [ ] S3.5 Define validated provider-independent `SpeechRecognizer`,
+- [x] S3.5 Define validated provider-independent `SpeechRecognizer`,
   `LanguageProcessor`, `VisionProcessor` and `EmbeddingProvider` interfaces and
   deterministic mock adapters.
-- [ ] S3.6 Implement a lazy configurable model manager with unload support,
+- [x] S3.6 Implement a lazy configurable model manager with unload support,
   sequential inference, timeouts, graceful failures and basic latency/resource
   measurements.
-- [ ] S3.7 Implement English/Pidgin ASR routing, original transcript preservation
+- [x] S3.7 Implement English/Pidgin ASR routing, original transcript preservation
   and correction flow; implement structured language extraction with source text;
   implement visual-only evidence extraction with explicit limits.
-- [ ] S3.8 Download approved model artifacts individually only after compatibility,
+- [x] S3.8 Download approved model artifacts individually only after compatibility,
   size and license checks; record exact revisions and verify formats/checksums.
   Never accept gated terms or silently substitute a model.
-- [ ] S3.9 Add mock-based tests and optional separately marked local-model smoke
+- [x] S3.9 Add mock-based tests and optional separately marked local-model smoke
   tests that are not part of default CI.
 - [ ] S3.10 Run tests/Ruff, verify local API, update progress/report/docs, and
   commit the verified stage locally.
@@ -86,18 +86,18 @@ revision and license record or an explicit documented blocker; no paid inference
 
 ## Stage 4 — Structured late multimodal fusion
 
-- [ ] S4.1 Define a modality-independent `EvidenceObservation` with observation
+- [x] S4.1 Define a modality-independent `EvidenceObservation` with observation
   and evidence IDs, modality, type/value, supporting source, model/revision,
   limitations and verification state.
-- [ ] S4.2 Implement fusion over validated observations, preserving source
+- [x] S4.2 Implement fusion over validated observations, preserving source
   provenance and the original evidence.
-- [ ] S4.3 Normalize equivalent concepts without losing raw observations; identify
+- [x] S4.3 Normalize equivalent concepts without losing raw observations; identify
   duplicates while retaining complementary evidence.
-- [ ] S4.4 Detect explicit conflicts, distinguish unknown/unavailable/negative/
+- [x] S4.4 Detect explicit conflicts, distinguish unknown/unavailable/negative/
   positive, and generate missing-information clarification needs.
-- [ ] S4.5 Return a consolidated patient evidence object without interpreting
+- [x] S4.5 Return a consolidated patient evidence object without interpreting
   missing evidence as absence or averaging arbitrary confidence values.
-- [ ] S4.6 Test text-only, audio-only, image-only, text+audio, text+image, all
+- [x] S4.6 Test text-only, audio-only, image-only, text+audio, text+image, all
   modalities, missing modalities, conflicts, failed inference and invalid model
   output.
 - [ ] S4.7 Run tests/Ruff, update progress/report/architecture docs, and commit
@@ -109,24 +109,24 @@ states remain distinct; failed/invalid input is routed to clarification or revie
 
 ## Stage 5 — Knowledge retrieval and LangGraph orchestration
 
-- [ ] S5.1 Implement keyword, semantic-vector and hybrid retrieval with reciprocal
+- [x] S5.1 Implement keyword, semantic-vector and hybrid retrieval with reciprocal
   rank fusion, document/section metadata, references and provenance.
-- [ ] S5.2 Prepare PostgreSQL pgvector integration and ingestion metadata for
+- [x] S5.2 Prepare PostgreSQL pgvector integration and ingestion metadata for
   authoritative guidance (version, URL, licensing, checksum) without ingesting
   restricted materials. Add clearly labeled synthetic test documents.
-- [ ] S5.3 Define explicit LangGraph state and controlled transitions for all
+- [x] S5.3 Define explicit LangGraph state and controlled transitions for all
   approved workflow nodes: intake validation, modality processing/output
   validation, evidence fusion, missing-information detection, retrieval,
   clarification generation/pause, assessment consolidation and professional-review
   flagging.
-- [ ] S5.4 Support workflow resume after new patient input, persist state by case
+- [x] S5.4 Support workflow resume after new patient input, persist state by case
   ID, bound retries and prevent infinite clarification loops.
-- [ ] S5.5 Implement process, assessment, clarification and case status endpoints.
-- [ ] S5.6 Ensure assessment responses include reported symptoms, suspected injury
+- [x] S5.5 Implement process, assessment, clarification and case status endpoints.
+- [x] S5.6 Ensure assessment responses include reported symptoms, suspected injury
   categories, multimodal observations and sources, missing/conflicting information,
   references, clinician summary and professional-review requirement. Keep clinical
   urgency unassessed except labeled synthetic fixtures.
-- [ ] S5.7 Test retrieval ranking/provenance and graph transitions, resumption,
+- [x] S5.7 Test retrieval ranking/provenance and graph transitions, resumption,
   invalid evidence, conflicts, bounded retries and review routing with no external
   service or model requirement.
 - [ ] S5.8 Update README, architecture, implementation report, environment and
