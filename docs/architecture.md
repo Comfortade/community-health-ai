@@ -63,6 +63,27 @@ vendors. The database session is request-scoped and configured from environment
 settings. The API status endpoint reports only whether a database URL is configured;
 it does not expose credentials or require a live database to answer health checks.
 
+## Stage 2 implementation detail
+
+The first persisted entities are `Patient`, `PatientCase`, `EvidenceItem`,
+`Assessment` and `CaseEvent`. UUID identifiers and explicit enums are used for
+workflow state, language, modality and review fields. A case stores the original
+patient complaint separately from its reported injury mechanism. A newly created
+case receives an assessment whose provisional urgency is `unassessed` and an
+initial case event.
+
+Text evidence is stored as original submitted text. Audio and image evidence is
+stored as a generated opaque reference to a local file; API responses do not
+return the filesystem reference. File bytes, extension and supported content
+format are checked, configured size limits are enforced, and images are
+re-encoded without their original metadata. Files are stored below the ignored
+`data/uploads` directory with owner-only directory/file permissions. This is local
+demonstration storage, not a production object store or complete privacy control.
+
+Alembic migrations use the application metadata and environment-configured
+PostgreSQL URL. Portable SQLite tests exercise models and routes; PostgreSQL DDL
+and optional live connectivity checks are separated and marked.
+
 ## Planned data flow
 
 1. A patient or authorized worker submits text, audio, or an image through the

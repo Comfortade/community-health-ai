@@ -1,7 +1,9 @@
 """Environment-based application settings."""
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,10 +19,11 @@ class Settings(BaseSettings):
     app_name: str = "Community Health AI"
     app_env: str = "development"
     database_url: str = (
-        "postgresql+psycopg://community_health_ai@localhost:5432/"
-        "community_health_ai"
+        "postgresql+psycopg://community_health_ai@localhost:5432/community_health_ai"
     )
     database_echo: bool = False
+    upload_storage_dir: Path = Path("data/uploads")
+    max_upload_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
 
 
 @lru_cache

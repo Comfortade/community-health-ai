@@ -31,6 +31,12 @@ uv uses the `.python-version` pin and creates or updates `.venv`. Copy
 without a database connection; database access is opened only when a service
 requests a session.
 
+Apply the database schema after configuring a local PostgreSQL database:
+
+```sh
+.venv/bin/alembic upgrade head
+```
+
 ## Run the API
 
 ```sh
@@ -42,7 +48,22 @@ endpoints:
 
 - `GET /health`
 - `GET /api/v1/status`
+- `POST /api/v1/patients`
+- `POST /api/v1/cases`
+- `GET /api/v1/cases/{case_id}`
+- `POST /api/v1/cases/{case_id}/evidence`
+- `GET /api/v1/cases/{case_id}/evidence`
+- `GET /api/v1/cases/{case_id}/events`
 - Interactive API schema at `/docs`
+
+Patient and case creation accept JSON. Evidence creation accepts multipart form
+data: use `modality=text` with a `content` field, or `modality=audio`/`image` with
+one `upload` file. Supported audio containers are WAV, MP3, FLAC and Ogg; supported
+images are JPEG, PNG and WebP. Upload bytes are bounded by `MAX_UPLOAD_BYTES`
+(10 MiB by default), file content is checked against its extension, and images are
+re-encoded without carrying metadata. Files stay under the ignored private
+`UPLOAD_STORAGE_DIR` (default `data/uploads`) with generated names and restrictive
+local permissions.
 
 ## Test and lint
 
@@ -51,13 +72,18 @@ endpoints:
 .venv/bin/ruff check .
 ```
 
+The portable suite uses in-memory SQLite. A separate PostgreSQL integration check
+compiles schema DDL and optionally checks a live service when `TEST_DATABASE_URL`
+is set. It does not create or alter database tables.
+
 ## Current scope
 
-Stage 1 provides the backend shell, environment settings, lazy PostgreSQL session
-configuration, and API status endpoints. It does not perform clinical assessment,
-dispatch emergencies, contact hospitals, process real patient data, or load AI
-models. All downstream clinical workflows remain research prototypes requiring
-professional oversight.
+Stages 1 and 2 provide the backend shell, environment settings, PostgreSQL session
+configuration and initial Alembic schema; synthetic patient/case/evidence records;
+and local private audio/image storage. No inference, clinical assessment,
+dispatch, hospital contact, real notification, or frontend is implemented. Do not
+use real patient information. All later clinical workflows remain research
+prototypes requiring professional oversight.
 
 See [docs/architecture.md](docs/architecture.md) for the approved architecture,
 model plan, service boundaries, data flow, and staged implementation plan.

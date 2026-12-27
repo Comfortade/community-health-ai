@@ -22,26 +22,26 @@ API starts and both status routes return 200; no model or ML framework is instal
 
 ## Stage 2 — Patient intake and database models
 
-- [ ] S2.1 Inspect existing settings, SQLAlchemy session, dependencies and tests;
+- [x] S2.1 Inspect existing settings, SQLAlchemy session, dependencies and tests;
   preserve them and add only what is missing.
-- [ ] S2.2 Implement UUID-backed SQLAlchemy models, enums, relationships, foreign
+- [x] S2.2 Implement UUID-backed SQLAlchemy models, enums, relationships, foreign
   keys and useful constraints for Patient, PatientCase, EvidenceItem, Assessment
   and CaseEvent, including all fields specified in the project brief.
-- [ ] S2.3 Implement matching Pydantic schemas, validation and explicit safe
+- [x] S2.3 Implement matching Pydantic schemas, validation and explicit safe
   response shapes for those entities.
-- [ ] S2.4 Initialize Alembic against the application metadata and generate a
+- [x] S2.4 Initialize Alembic against the application metadata and generate a
   migration for the Stage 2 schema. Keep PostgreSQL as the application database.
-- [ ] S2.5 Add private local audio/image storage with configurable limits, strict
+- [x] S2.5 Add private local audio/image storage with configurable limits, strict
   extension and content validation, generated file IDs, path traversal protection,
   and removal of unnecessary image metadata.
-- [ ] S2.6 Implement `POST /api/v1/patients` and `POST /api/v1/cases`.
-- [ ] S2.7 Implement `GET /api/v1/cases/{case_id}`, evidence create/list routes,
+- [x] S2.6 Implement `POST /api/v1/patients` and `POST /api/v1/cases`.
+- [x] S2.7 Implement `GET /api/v1/cases/{case_id}`, evidence create/list routes,
   and case event listing. Store only references for uploaded private files.
-- [ ] S2.8 Add portable SQLite unit tests and separately marked PostgreSQL-specific
+- [x] S2.8 Add portable SQLite unit tests and separately marked PostgreSQL-specific
   integration tests. Use synthetic fixtures only.
-- [ ] S2.9 Update `.env.example`, dependencies/lock only if needed, README, schema
+- [x] S2.9 Update `.env.example`, dependencies/lock only if needed, README, schema
   and API documentation, and the implementation report.
-- [ ] S2.10 Run Stage 2 tests and Ruff, verify local API startup and routes, update
+- [x] S2.10 Run Stage 2 tests and Ruff, verify local API startup and routes, update
   progress, inspect staged changes, and create a local Stage 2 commit.
 
 **Acceptance:** all requested models and routes work with synthetic data; file
