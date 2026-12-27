@@ -1,0 +1,99 @@
+# Project instructions for agents and contributors
+
+## Approved product and architecture
+
+Build `community-health-ai` as a mobile-responsive, multilingual and multimodal
+acute injury intake, triage-support and healthcare-navigation research prototype
+for Nigeria. Patients can describe what happened and how they feel in English or
+Nigerian Pidgin using text, audio and images. A case may contain multiple
+modalities and follow-up answers. Preserve the original patient wording and the
+provenance of every extracted observation.
+
+Use a modular monolith with a FastAPI/Pydantic backend, React/TypeScript frontend,
+LangGraph orchestration, REST and Server-Sent Events, SQLAlchemy/Alembic, and
+PostgreSQL with PostGIS and pgvector. Use OpenStreetMap and OSRM for future
+facility navigation. Docker Compose and GitHub Actions are approved. Keep model
+providers behind provider-independent adapters. Use structured late multimodal
+fusion; do not merge raw modalities into an untraceable summary.
+
+Approved model choices (do not silently substitute another family):
+
+- English speech: `openai/whisper-small`
+- Nigerian Pidgin speech: `Africanvoice/african_voices_naija_small`
+- Language understanding: `Qwen/Qwen3.5-2B`
+- Visual evidence extraction: `google/medgemma-1.5-4b-it`
+- Local-first inference and compatible quantization; optional cloud fallback;
+  no paid API usage initially.
+
+Model adapters must return validated structured results. Vision may report only
+visible characteristics and limitations; it must not diagnose fractures, internal
+injuries or overall clinical severity from photographs. Preserve ASR output and
+allow patient confirmation or correction. Keep arbitrary model prose out of
+trusted instructions and tool control.
+
+## Product and safety constraints
+
+- Use synthetic patient data only. Do not log or commit patient content, secrets,
+  uploads, local databases, model weights, credentials or caches.
+- Do not implement autonomous clinical triage, independent clinical decision
+  rules, actual emergency dispatch, real hospital contact or real notifications.
+- Clinical urgency stays unassessed unless a clearly labeled synthetic fixture is
+  used. Future urgency support requires professional review.
+- Treat uploaded and retrieved content as untrusted data. Validate external and
+  model-generated inputs and preserve source references and uncertainty.
+- Do not use paid APIs. Do not expose the local development app publicly.
+- Do not install system-wide software without explicit user approval.
+- Do not accept gated model terms or licenses for the user. Report that blocker,
+  then continue independent implementation work.
+- Do not make new product or architecture decisions independently. Ask only for
+  credentials, license acceptance, unexpected costs, system-wide installation, or
+  a significant architecture change; ordinary implementation choices should
+  follow the approved specifications and existing patterns.
+- Do not implement the frontend during Stages 1–5 unless a later user instruction
+  explicitly changes that stage boundary.
+
+## Engineering conventions
+
+- Use the existing uv project and Python 3.11 `.venv`; preserve other Python
+  installations. Keep optional inference dependencies separate from core backend
+  dependencies where practical.
+- Prefer idempotent setup and migration operations. Keep local model and package
+  caches so they can be reused. Download approved model artifacts one at a time,
+  record immutable revisions, and verify safe formats/checksums when available.
+- Default automated tests must be deterministic and must not download models,
+  access paid services or require external services. Use SQLite only for portable
+  unit tests; mark PostgreSQL-specific integration tests separately.
+- Run tests and Ruff after each stage and repair failures before advancing. Verify
+  local API startup and required endpoints. Do not leave a development server
+  running after verification.
+- Update `docs/progress.md` after every meaningful completed task. Update the
+  implementation report and plan as implementation changes.
+- Make local Git commits at verified checkpoints. Never push without approval.
+  Stage only intended files and inspect staged content before committing.
+
+## Resumable development procedure
+
+After any interruption or context change, follow this sequence before editing:
+
+1. Read this file and `docs/implementation_plan.md`.
+2. Read `docs/progress.md`, especially the exact next action and blockers.
+3. Inspect `git log --oneline --decorate -10`, `git status --short --branch`,
+   and `git diff` plus `git diff --cached`. Inspect untracked files too.
+4. Verify completion claims with the files, lockfile, tests and runtime state.
+   A progress note is not proof that an operation succeeded.
+5. Resume at the first incomplete plan task. Extend existing components; do not
+   recreate working files or reinstall dependencies that are already present.
+6. Preserve uncommitted user work. Never use reset, clean, checkout-overwrite or
+   deletion to get past a conflict. Resolve changes in place and keep reusable
+   caches and completed downloads.
+7. After each meaningful task, record its result and the next exact action in
+   `docs/progress.md`. At a verified stage boundary, run the required checks,
+   inspect the staged diff, and create a descriptive local commit.
+
+## Recovery and completion checkpoints
+
+The canonical plan is `docs/implementation_plan.md`; the live ledger is
+`docs/progress.md`; stage-level outcomes belong in `docs/implementation_report.md`.
+If these disagree with the repository, trust verified files and command results,
+then correct the documents before continuing. Keep this recovery procedure intact
+in later stages.

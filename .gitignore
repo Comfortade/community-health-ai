@@ -1,0 +1,30 @@
+.venv/
+.tools/
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.DS_Store
+
+# Downloaded model weights and local inference caches
+/models/
+*.gguf
+*.safetensors
+*.bin
+.cache/
+
+# Temporary uploads and sensitive local data
+uploads/
+tmp/uploads/
+data/uploads/
+data/private/
+data/sensitive/
+*.sqlite3
+*.db
