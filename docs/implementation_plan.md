@@ -75,7 +75,7 @@ autogeneration produces no unexpected schema diff; Ruff passes.
   Never accept gated terms or silently substitute a model.
 - [x] S3.9 Add mock-based tests and optional separately marked local-model smoke
   tests that are not part of default CI.
-- [ ] S3.10 Run tests/Ruff, verify local API, update progress/report/docs, and
+- [x] S3.10 Run tests/Ruff, verify local API, update progress/report/docs, and
   commit the verified stage locally.
 
 **Acceptance:** every provider returns validated structured data; default tests

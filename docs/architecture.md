@@ -4,7 +4,7 @@
 
 Community Health AI is a mobile-responsive, multilingual, multimodal research
 prototype for injury intake, provisional triage support, and healthcare navigation
-in Nigeria. Stage 1 uses synthetic data only. It does not make autonomous clinical
+in Nigeria. Use synthetic data only. It does not make autonomous clinical
 decisions, dispatch emergency services, or send real notifications or referrals.
 Any future urgency support must be reviewed by a qualified healthcare professional.
 
@@ -16,8 +16,8 @@ Any future urgency support must be reviewed by a qualified healthcare profession
   implemented in Stage 1.
 - **Orchestration:** LangGraph for future multi-step intake and evidence workflows.
 - **Multimodal processing:** structured late fusion. Each modality produces typed
-  evidence with source and confidence metadata; a later fusion step combines these
-  records rather than merging raw modalities without structure.
+  evidence with source, model/revision and limitation metadata; fusion preserves
+  raw observations and verification states rather than averaging confidence.
 - **Persistence:** PostgreSQL with PostGIS for facility geography and pgvector for
   embeddings; SQLAlchemy sessions and Alembic migrations.
 - **Interfaces:** REST for request/response operations and Server-Sent Events for
@@ -39,9 +39,13 @@ Any future urgency support must be reviewed by a qualified healthcare profession
 - Hybrid keyword and vector retrieval.
 - No paid API usage initially.
 
-Model artifacts, inference runtimes, and adapters are not part of Stage 1. Model
-availability, licensing, language performance, and clinical suitability must be
-validated before integration. Model outputs are evidence for review, not diagnoses.
+MLX runtimes are in the optional `inference-mlx` extra. Runtime imports and model
+loading are lazy. English Whisper Small, African Voices Naija Small and
+Qwen3.5-2B source weights are in the ignored project cache at pinned revisions.
+MedGemma is gated, and neither its source nor its public quantized
+conversion may be downloaded until the user accepts the original terms in their
+own account. This execution session exposes no Metal device, so real inference
+has not been verified. Model outputs are evidence for review, not diagnoses.
 
 ## Service boundaries
 
@@ -84,23 +88,25 @@ Alembic migrations use the application metadata and environment-configured
 PostgreSQL URL. Portable SQLite tests exercise models and routes; PostgreSQL DDL
 and optional live connectivity checks are separated and marked.
 
-## Planned data flow
+## Implemented and planned data flow
 
-1. A patient or authorized worker submits text, audio, or an image through the
-   future mobile-responsive client.
-2. Intake records the synthetic case and routes each available modality to its
-   adapter.
-3. Speech and language adapters produce transcript and language evidence; the
-   vision adapter produces image observations. Evidence retains modality,
-   provenance, and confidence fields.
-4. Structured late fusion combines evidence into a reviewable case summary.
-5. Retrieval combines keyword matching with vector search over approved content.
-6. Triage support may suggest a provisional urgency category and rationale for
-   professional review. It cannot autonomously dispatch or close a case.
-7. A human-reviewed navigation workflow can use facility records and OSRM routes;
-   referral and notification actions remain simulated in the prototype.
-8. REST returns completed results, while SSE can later stream non-sensitive
-   workflow progress.
+1. Implemented REST intake stores synthetic patient/case records and text or
+   validated audio/image file references.
+2. Provider contracts route available modalities to lazy local adapters or
+   deterministic mocks. Adapters return typed evidence with provenance; patient
+   transcript corrections remain separate from raw ASR output.
+3. Structured late fusion retains original observations, marks exact duplicates,
+   detects explicit conflicts and asks about missing or unavailable information.
+4. Hybrid retrieval ranks keyword results and can combine vector results. The
+   pgvector schema is ready, but no authoritative content or production embedding
+   model is selected yet.
+5. The LangGraph workflow validates input and model output, fuses evidence,
+   retrieves, pauses for bounded clarification and resumes by case ID. It records
+   review routing and keeps urgency `unassessed`.
+6. Later work may add professional-reviewed urgency support, facility matching,
+   OSRM routes, simulated referrals/notifications and a React/TypeScript client.
+   No real dispatch or external recipient is connected.
+7. REST endpoints are implemented. Server-Sent Events remain planned.
 
 ## Data and privacy boundaries
 
@@ -111,18 +117,20 @@ and regulatory requirements. This repository does not yet implement those contro
 
 ## Implementation stages
 
-1. **Backend foundation (current):** project structure, dependency lock, settings,
-   database session configuration, health/status APIs, documentation, tests, and
-   lint checks.
-2. **Domain and persistence:** synthetic case schemas/models, migrations, and
-   PostgreSQL/PostGIS/pgvector development services.
-3. **Intake and retrieval:** validated intake APIs, approved synthetic guidance,
-   hybrid retrieval, and SSE progress events.
-4. **Provider adapters and multimodal evidence:** interfaces and test doubles first;
-   evaluate approved model artifacts and compatible local inference separately.
-5. **Human-reviewed triage and navigation:** provisional support, facility matching,
-   and OSRM routing with no autonomous dispatch.
-6. **Simulated coordination and client:** referral/notification simulation, then a
-   responsive React/TypeScript interface.
-7. **Hardening:** privacy/security controls, evaluation, accessibility, observability,
-   and CI/CD checks before any broader pilot.
+1. **Backend foundation:** complete and locally checkpointed.
+2. **Synthetic intake and persistence:** complete; local file storage and portable
+   SQLite tests are available, with PostgreSQL as the application target.
+3. **Model adapters and structured evidence:** adapter contracts, mocks, MLX paths
+   and source model cache are implemented; actual Metal inference verification
+   remains pending. MedGemma remains gated.
+4. **Late evidence fusion:** complete with synthetic tests for modality combinations,
+   provenance, missing evidence and conflicts.
+5. **Retrieval and workflow:** complete for keyword retrieval, optional vector
+   ranking, pgvector schema, bounded LangGraph clarification/resumption and API
+   endpoints. Real guidance ingestion and PostgreSQL checkpointer runtime are not
+   verified in this environment.
+6. **Client, facility navigation and simulated coordination:** planned; frontend,
+   PostGIS facility data, OSRM integration and referral/notification simulation are
+   not implemented in this scope.
+7. **Hardening and deployment:** planned; complete privacy/security controls,
+   evaluation, accessibility, observability and CI/CD before any broader pilot.

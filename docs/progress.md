@@ -60,8 +60,9 @@ Updated: 2026-12-27
 
 ## Currently active task
 
-- Stage 3, S3.10: inspect and commit the verified provider layer. Model files and
-  docs are verified; real inference remains blocked by unavailable Metal access.
+- Stage 4, S4.7: commit the verified structured fusion layer and record its
+  checkpoint. Stage 3 is committed; real inference remains unverified because
+  this execution session has no Metal device.
 
 ## Pending tasks
 
@@ -103,6 +104,11 @@ Updated: 2026-12-27
   spans. Vision output validation rejects diagnostic/severity wording. MLX
   imports and model loading are lazy, and adapters require local paths to avoid
   implicit Hub downloads. Four adapter tests and Ruff passed (14 focused total).
+- Stage 3 S3.8–S3.10 completed and committed as `e59e5fe`
+  (`feat: add provider-independent local inference adapters`). All three ungated
+  source checkpoints are pinned, cached and verified. The full suite passed (62,
+  with two expected skips), Ruff and lock checks passed, and the local synthetic
+  API flow passed. No real Metal inference is claimed.
 - Stage 3 S3.8 completed: English `openai/whisper-small` was downloaded from
   revision `973afd24965f72e36ca33b3055d56a652f456b4d` to ignored `.tools/`.
   Hub cache verification checked 11 present files; five unrelated artifacts
@@ -269,9 +275,8 @@ Updated: 2026-12-27
 
 ## Exact next action
 
-1. Inspect the complete working diff and stage only intended Stage 3 files; create
-   a local Stage 3 checkpoint commit after checking tests and docs.
-2. Commit Stage 4 fusion changes and Stage 5 retrieval/workflow changes at their
+1. Inspect the Stage 4 fusion diff and create its local checkpoint commit.
+2. Commit Stage 5 retrieval/workflow changes at their
    verified boundaries, updating this file after each checkpoint.
 3. Preserve the unresolved Metal inference limitation. Never fetch MedGemma
    until the user accepts its terms themselves.

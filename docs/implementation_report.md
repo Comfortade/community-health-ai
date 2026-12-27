@@ -48,8 +48,79 @@ endpoint, inference, deletion/retention workflow, production access control or
 database service provisioned here. Only synthetic data is appropriate. Pytest
 emits an upstream Starlette deprecation warning for its HTTPX-based TestClient.
 
-## Stages 3–5
+## Stage 3 — Model integration and inference
 
-Not yet implemented. Update this report at each verified stage boundary with
-actual implemented functionality, simulations, dependencies, model compatibility
-and resource findings, tests, limitations and required user actions.
+**Implemented:** provider-independent Pydantic contracts and protocols for speech,
+language, vision and embeddings; deterministic mock providers; lazy sequential
+model manager with timeouts, unload support, sanitized failures and basic latency
+and memory metrics; MLX adapters for English Whisper Small, African Voices Naija
+Small, Qwen3.5-2B and gated MedGemma. The speech router supports English and
+Nigerian Pidgin. Raw transcripts and patient corrections remain distinct; Qwen
+facts require source spans; visual output validation rejects diagnosis and
+severity claims.
+
+**Model artifacts and compatibility:** pinned model revisions, repository file
+sizes, licenses, cache locations and checksums are recorded in `docs/models.md`.
+Whisper Small and African Voices Naija Small are downloaded and Hub-verified in
+the ignored project cache, and the Qwen3.5-2B shard is pinned and Hub-verified
+there. MedGemma weights were not accessed because the original model is gated. MLX optional
+dependencies are separate from core dependencies; installing the extra added
+MLX 0.33.0, MLX-LM 0.32.2, MLX-VLM 0.8.6 and MLX-Whisper 0.4.3, plus transitive
+Transformers/PyTorch packages, to the project `.venv` only.
+
+**Verification:** 14 focused provider, manager and adapter tests passed; Ruff
+passed. The current tool session could not access a Metal device, so no real model
+inference is claimed. The API remains usable with mocks and without model files.
+
+**Limitations:** model downloads are source checkpoints, not validated MLX
+conversions. Whisper conversion and all local inference need a Metal-enabled Mac
+smoke check. `ffmpeg` is absent; WAV is the supported initial smoke-test format.
+The 16 GB M5 requires sequential loading and modest context limits. Do not accept
+MedGemma terms or download its upstream or converted weights without the user’s
+own acceptance.
+
+## Stage 4 — Structured late multimodal fusion
+
+**Implemented:** typed observations retain IDs, modality, value, evidence source,
+source spans, model/revision, verification state and limitations. Fusion preserves
+all original observations, normalizes aliases, identifies exact duplicates,
+detects explicit positive/negative conflicts, and keeps unknown, unavailable,
+negative and positive states distinct. Missing information creates clarification
+needs; it is not treated as absent.
+
+**Verification:** 12 synthetic fusion tests passed, covering modality mixes,
+missing/failed/invalid evidence, conflicts, provenance and limitations. Ruff
+passed. Fusion emits evidence for review; it does not calculate clinical urgency.
+
+## Stage 5 — Retrieval and LangGraph workflow
+
+**Implemented:** weighted keyword retrieval, optional injected vector retrieval
+and reciprocal-rank fusion with document/section provenance. Added versioned
+knowledge-source and section schema plus PostgreSQL pgvector migration. No
+authoritative documents were ingested and no production embedding model or vector
+dimension was selected. LangGraph nodes validate intake and provider output,
+fuse evidence, find missing information, retrieve, pause for clarification,
+consolidate an unassessed summary and flag professional review. Clarifications
+are bounded and can resume by case ID. Added case process, clarification, status
+and assessment routes. PostgreSQL deployments use a Postgres checkpointer; tests
+and local SQLite execution use an in-memory saver.
+
+**Verification:** retrieval and workflow/API focused tests passed (10); the full
+suite reported 62 passed, 2 skipped. Ruff and `uv lock --check` passed. SQLite
+migration upgrade and Alembic drift check passed; PostgreSQL offline DDL rendered
+with `VECTOR` columns. The API was bound only to `127.0.0.1:8765`: health/status,
+synthetic patient/case creation, process, assessment and status requests all
+passed; Uvicorn was stopped. No PostgreSQL server was available to verify durable
+checkpointing.
+
+**Safety and limitations:** urgency always remains `unassessed`; outputs require
+professional review. No autonomous clinical triage, real dispatch, hospital
+notification, real referral, frontend, facility data or SSE is implemented.
+Synthetic data only. Local model inference is not verified in this session.
+
+## Current stage verification summary
+
+The full suite reported 62 passed and 2 skipped: one live PostgreSQL check needs
+`TEST_DATABASE_URL`, and the optional local model smoke test needs
+`CHAI_QWEN_MLX_PATH` and compatible hardware. Ruff and `uv lock --check` passed. See
+[`docs/progress.md`](progress.md) for the exact checkpoint and next action.
