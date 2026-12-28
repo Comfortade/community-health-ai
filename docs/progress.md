@@ -547,7 +547,7 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, Stage 8
 
 Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
 `2890723` (browser/native/CI foundation) and `dc596cf` (resumable GRID3 fetch);
-this final completion checkpoint records the verified import.
+`1e3c594` (verified GRID3 import and Stage 10 completion).
 
 ### Completed
 
