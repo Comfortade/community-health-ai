@@ -474,7 +474,7 @@ Updated: 2026-12-28. Stage 6–9 tasks are now in the canonical plan.
 
 ## Current development checkpoint
 
-Updated: 2026-12-28. Stage 6 commit `0c2cf2d` and Stage 7 commit `18e1d6a` are complete. Stage 8 is verified; Stage 9 source exists but cannot yet be built.
+Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, and Stage 8 commit `4cf990b` are complete. Stage 9 source and build are verified; manual browser review remains.
 
 ### Completed
 
@@ -492,20 +492,23 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d` and Stage 7 commit `18e1d6a` are c
   typed API, English/Pidgin selection, text/audio/image intake, manual transcript
   correction, clarification, summary, Leaflet map/matching, referral tracking,
   professional queue/details/evidence/review/milestones, SSE panel, responsive
-  styling and local demo login. No npm dependencies have been installed.
+  styling and local demo login. Dependencies are installed and the production
+  TypeScript/Vite build passes.
 
 ### Currently active task
 
-- Stage 9 S9.5: frontend build and complete browser workflow verification. Blocked
-  on a JavaScript runtime/package manager; `node`, `npm`, `bun`, `deno` and `tsc`
-  are not available. Do not install system software without user approval.
+- Stage 9 S9.5: manual browser review of screen navigation, responsive layouts,
+  accessibility and audio/image capture. No browser automation tool is exposed
+  to this session. The synthetic end-to-end backend workflow, frontend build,
+  and local HTTP/CORS smoke checks pass.
 
 ### Pending tasks
 
-- Run `npm install`, `npm run build`, then both local portals and the full
-  simulated workflow after Node/npm are available. Fix any type/build/runtime
-  failures and complete responsive/accessibility review.
-- Stage 9 S9.6: finish docs/progress, run verifications and make a local commit.
+- Complete manual browser review of the patient and professional portals,
+  responsive breakpoints, keyboard/accessibility behavior, browser media capture
+  and visible failure states. Fix and re-run the frontend build if needed.
+- Stage 9 S9.6 documentation is updated and verified; create the local
+  checkpoint after the final checks below.
 - Registry data remains a manual permitted CSV input; none was downloaded.
 
 ### Files created or modified in Stages 7–9
@@ -524,18 +527,23 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d` and Stage 7 commit `18e1d6a` are c
 
 ### Dependencies, models, tests and blockers
 
-- No dependencies, models or registry data were installed/downloaded in Stages
-  7–9. `uv.lock` remains valid and unchanged.
-- Latest backend suite: 77 passed, 11 skipped. Ruff and `uv lock --check` passed.
+- Node.js 26.15.1 and npm 11.21.3 were installed via Homebrew after user
+  approval. `npm install` added 73 frontend packages, with zero audit
+  vulnerabilities. Python and model installations were unchanged in Stage 9;
+  no model or registry data was downloaded.
+- Latest backend suite: 78 passed, 11 skipped. Ruff and `uv lock --check` passed.
   Live PostgreSQL suite: 8 passed, including PostGIS matching, concurrent
   referral acceptance with one winner, and SSE `Last-Event-ID` recovery/scope.
   Alembic drift check passed; Stage 8 migration is applied to the loopback-only
-  Compose database.
-- Frontend build/runtime and end-to-end browser verification remain blocked by
-  missing Node/npm. No install was attempted.
+  Compose database. Frontend production build passed (Vite 6.4.6); the synthetic
+  end-to-end API test passed. Frontend, Swagger, API health and allowed-origin
+  CORS preflight return HTTP 200 on loopback.
+- No frontend browser-level QA has been performed. The API and Vite servers are
+  running on `127.0.0.1:8765` and `127.0.0.1:5173` for user inspection.
 
 ### Exact next action
 
-- Request approval for a system-wide Node.js installation (or have the user make
-  Node/npm available), then install frontend packages, build and test both
-  portals. Do not claim Stage 9 complete until those checks pass.
+- Perform manual browser review of both portals, including mobile layout,
+  keyboard navigation, failure states and audio/image capture; then update this
+  checkpoint and create the Stage 9 local commit. The dev servers are already
+  available at `http://127.0.0.1:5173` and `http://127.0.0.1:8765/docs`.

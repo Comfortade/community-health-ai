@@ -144,4 +144,5 @@ and regulatory requirements. This repository does not yet implement those contro
 8. **Notifications and patient journey:** complete with consent-aware simulated
    referrals, facility scopes, transactional outbox and SSE replay.
 9. **Patient and professional frontend:** source is implemented; Vite build and
-   runtime verification remain blocked until Node.js/npm are available.
+   build verification passed with Node.js/npm. Manual browser review of layout,
+   accessibility and media capture remains pending.

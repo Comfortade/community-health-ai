@@ -221,9 +221,9 @@ Stage 2–5 scope or is an explicit deployment/data dependency:
 Urgency remains unassessed; there is no autonomous clinical triage, emergency
 dispatch or real hospital notification.
 
-Stages 7 and 8 are implemented and verified. Stage 9 is the remaining approved
-implementation stage; local Vite verification requires Node.js, which is not
-currently available in this Mac environment.
+Stages 7 and 8 are implemented and verified. Stage 9 source is implemented and
+the production build plus synthetic API workflow pass. A manual browser review
+of the interactive screens remains the last Stage 9 verification item.
 
 ## Stage 7: triage support and facility matching
 
@@ -295,11 +295,21 @@ not connected to this screen. It does not present model outputs as clinical
 findings. Tokens stay in browser session storage, and the API enforces patient,
 reviewer and facility scopes.
 
-**Verification blocker:** this environment has no `node`, `npm`, `bun`, `deno` or
-`tsc` executable. Source and backend checks are complete, but frontend dependency
-installation, TypeScript/Vite build, browser workflow and responsive/accessibility
-checks remain unverified. No frontend packages or system-wide software were
-installed. User approval is needed before installing Node.js system-wide.
+**Verification:** after user approval, Node.js 26.15.1 and npm 11.21.3 were
+installed with Homebrew. `npm install` added 73 packages and reported zero
+vulnerabilities; the esbuild install script was explicitly approved and rebuilt.
+`npm run build` passed TypeScript and Vite production compilation. A synthetic
+API test passes the full patient intake, clarification, clinician review,
+fictional facility match, consent, referral acceptance, notification and journey
+milestones. Both development servers return HTTP 200 on loopback; Swagger and
+the Vite-origin CORS preflight also return 200.
+
+**Remaining Stage 9 verification:** no browser automation tool is available in
+this environment, so actual browser navigation, responsive breakpoints,
+accessibility interaction and microphone/camera behavior have not been directly
+reviewed. Keep the stage open until that manual review is complete. No model
+inference is wired to the frontend; upload handling and transcript corrections
+remain explicit, and the UI states this limitation.
 
 ## Approved model follow-through after Stage 5
 

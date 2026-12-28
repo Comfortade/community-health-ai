@@ -261,14 +261,15 @@ PostgreSQL integration checks passed, and Alembic drift check/Ruff passed.
 - [x] S9.4 Add synthetic demo-account login, separate patient/professional roles,
   secure session handling and frontend/backend authorization checks.
 - [ ] S9.5 Verify the complete synthetic patient-to-care workflow, failure states,
-  accessibility basics and responsive layouts.
-- [ ] S9.6 Add development scripts, deployment-independent local instructions,
-  docs/progress/report updates and a local verified commit.
+  accessibility basics and responsive layouts in a browser.
+- [x] S9.6 Add development scripts, deployment-independent local instructions,
+  docs/progress/report updates and a local verified checkpoint commit.
 
 **Acceptance:** both portals run locally, all requested screens are navigable,
 API/session authorization is enforced server-side, SSE reconnects safely, and the
 complete simulated journey passes without real patient data or external hospital
 notifications.
-S9.1–S9.4 source is implemented. S9.5–S9.6 remain pending because Node.js/npm
-are unavailable; no frontend dependencies were downloaded or system software
-installed.
+S9.1–S9.4 source and S9.6 instructions/checkpointing are implemented. The
+production build and API workflow pass. S9.5 remains open for manual browser
+review of navigation, failure presentation, responsive layouts, accessibility
+and media capture. No browser automation tool is available in this environment.

@@ -69,11 +69,18 @@ endpoints:
 - `GET /api/v1/cases/{case_id}/status`
 - Interactive API schema at `/docs`
 
-After Node.js/npm are available, start the Vite frontend from `frontend` with
-`npm install && npm run dev`. It binds to `http://127.0.0.1:5173` and calls the
-API at `http://127.0.0.1:8765` by default. `VITE_API_URL` can override the local
-API address. The current environment has no `node` executable, so the frontend
-build has not been run.
+Node.js 26.15.1 and npm 11.21.3 were installed with Homebrew after user approval.
+From `frontend`, install the locked dependencies and run the local UI:
+
+```sh
+npm ci
+npm run dev
+```
+
+The Vite app binds to `http://127.0.0.1:5173` and calls the API at
+`http://127.0.0.1:8765` by default. `VITE_API_URL` can override the local API
+address. Validate the production bundle with `npm run build`. Never expose the
+development server publicly.
 
 ## Stage 7: urgency and facility matching foundation
 
@@ -195,7 +202,9 @@ embedding inference and pgvector persistence are verified with synthetic text.
 Stages 1–8 provide the backend, local model and embedding integration, persistent
 PostGIS/pgvector, clinician-supported urgency, synthetic facility matching, and
 consent-aware simulated referral/notification APIs. Stage 9 adds the React portals.
-Stage 9 source is written but has not been built or run.
+Stage 9 production build and a synthetic end-to-end API workflow pass. The
+development UI and API respond on loopback. A manual browser review of screen
+navigation, responsive layouts, accessibility and media capture is still pending.
 Urgency can only be assigned by a clinician or explicit synthetic scenario; no
 autonomous triage, real hospital contact, paid API or public deployment is
 allowed. Use synthetic patient information only.
