@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.models.enums import CaseStatus
+from app.models.enums import CaseStatus, ClinicalUrgency
 from app.services.multimodal.fusion import EvidenceObservation
 from app.services.retrieval.search import RetrievalResult
 
@@ -44,13 +44,13 @@ class AssessmentResponse(BaseModel):
     references: list[RetrievalResult]
     clinician_summary: str
     professional_review_required: bool
-    clinical_urgency: Literal["unassessed"] = "unassessed"
+    clinical_urgency: ClinicalUrgency
 
 
 class CaseStatusResponse(BaseModel):
-    """Workflow status, separated from unassessed clinical urgency."""
+    """Workflow status and any explicitly assigned professional urgency."""
 
     case_id: UUID
     status: CaseStatus
     professional_review_required: bool
-    clinical_urgency: Literal["unassessed"] = "unassessed"
+    clinical_urgency: ClinicalUrgency

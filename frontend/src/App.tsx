@@ -411,6 +411,26 @@ function PatientPortal({ client, token, initialLanguage, patientId, initialCaseI
         <details id="body-selector" className="body-selector">
           <summary>Show where you feel it (optional)</summary>
           <p>Select any areas that apply. You can skip this.</p>
+          <div className="body-illustrations">
+            <figure>
+              <svg viewBox="0 0 120 240" role="img" aria-label="Original front view of a human body">
+                <circle cx="60" cy="25" r="17" />
+                <path d="M52 42h16v14H52zM39 57l-10 9-12 48 12 5 13-36v46l-8 18 8 7 8-13h20l8 13 8-7-8-18V83l13 36 12-5-12-48-10-9z" />
+                <path d="M42 151 36 182l-5 46 14 2 10-47 5-27zm36 0 6 31 5 46-14 2-10-47-5-34z" />
+                <path d="m31 230-2 7h17l1-7m39 0 1 7h17l-2-7" />
+              </svg>
+              <figcaption>Front</figcaption>
+            </figure>
+            <figure>
+              <svg viewBox="0 0 120 240" role="img" aria-label="Original back view of a human body">
+                <circle cx="60" cy="25" r="17" />
+                <path d="M52 42h16v14H52zM39 57 28 66l-12 48 13 5 13-36v46l-8 18 8 7 8-13h20l8 13 8-7-8-18V83l13 36 12-5-12-48-11-9z" />
+                <path d="M42 151 36 182l-5 46 14 2 10-47 5-27zm36 0 6 31 5 46-14 2-10-47-5-34z" />
+                <path d="m31 230-2 7h17l1-7m39 0 1 7h17l-2-7M60 59v82m-19-65 19 8 19-8" />
+              </svg>
+              <figcaption>Back</figcaption>
+            </figure>
+          </div>
           <fieldset><legend>Front of body</legend>
             {[
               "Head", "Face", "Neck", "Left shoulder", "Right shoulder", "Chest", "Abdomen",

@@ -98,7 +98,7 @@ def _run_test(test_name: str, environment_name: str, model_path: Path) -> int:
 
 
 def main() -> int:
-    """Convert the two pinned Whisper files, then test four models serially."""
+    """Convert the two pinned Whisper files, then test five approved models serially."""
     _ensure_converter()
     whisper_paths = {
         name: _convert_whisper(name, source) for name, source in WHISPER_MODELS
@@ -145,7 +145,7 @@ def main() -> int:
     if failures:
         print("\nNative model checks failed: " + ", ".join(failures), file=sys.stderr)
         return 1
-    print("\nAll four native model checks passed.")
+    print("\nAll five native model checks passed.")
     return 0
 
 

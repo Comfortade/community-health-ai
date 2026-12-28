@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.core.config import Settings
 from app.models import EvidenceItem, PatientCase
-from app.models.enums import EvidenceModality
+from app.models.enums import EvidenceModality, ProcessingStatus
 from app.services.multimodal.adapters import (
     MEDGEMMA_ID,
     MEDGEMMA_REVISION,
@@ -74,17 +74,19 @@ async def infer_case_evidence(
     text_items = [
         item
         for item in evidence_items
-        if item.modality is EvidenceModality.TEXT and item.original_content
+        if item.modality is EvidenceModality.TEXT
+        and item.original_content
+        and item.processing_status is not ProcessingStatus.AWAITING_CONFIRMATION
     ]
     if text_items:
-        for item in text_items:
-            source_text = item.original_content or ""
-            manager = ModelManager(default_timeout_seconds=300)
-            provider = LocalQwenLanguageProcessor(
-                settings.qwen_model_path, model_revision=QWEN_REVISION
-            )
-            manager.register("language", lambda: _ready(provider))
-            try:
+        manager = ModelManager(default_timeout_seconds=300)
+        provider = LocalQwenLanguageProcessor(
+            settings.qwen_model_path, model_revision=QWEN_REVISION
+        )
+        manager.register("language", lambda: _ready(provider))
+        try:
+            for item in text_items:
+                source_text = item.original_content or ""
                 result = await manager.invoke(
                     "language",
                     "extract",
@@ -92,62 +94,82 @@ async def infer_case_evidence(
                         evidence_id=item.id, source_text=source_text, language=case.language.value
                     ),
                 )
-            finally:
-                await manager.unload_all()
-            for fact in result.facts:
-                observations.append(
-                    EvidenceObservation(
-                        evidence_id=fact.evidence_id,
-                        modality=EvidenceModality.TEXT,
-                        observation_type=f"qwen_extracted_{fact.field}",
-                        value=fact.value,
-                        normalized_concept=fact.field,
-                        state=ObservationState.POSITIVE,
-                        supporting_source=fact.source_text,
-                        source_start_offset=fact.start_offset,
-                        source_end_offset=fact.end_offset,
-                        model_identifier=QWEN_ID,
-                        model_revision=QWEN_REVISION,
-                        limitations=result.limitations,
+                for fact in result.facts:
+                    observations.append(
+                        EvidenceObservation(
+                            evidence_id=fact.evidence_id,
+                            modality=EvidenceModality.TEXT,
+                            observation_type=f"qwen_extracted_{fact.field}",
+                            value=fact.value,
+                            normalized_concept=fact.field,
+                            state=ObservationState.POSITIVE,
+                            supporting_source=fact.source_text,
+                            source_start_offset=fact.start_offset,
+                            source_end_offset=fact.end_offset,
+                            model_identifier=QWEN_ID,
+                            model_revision=QWEN_REVISION,
+                            limitations=result.limitations,
+                        )
                     )
-                )
+        finally:
+            await manager.unload_all()
 
     image_items = [
         item
         for item in evidence_items
         if item.modality is EvidenceModality.IMAGE and item.private_file_ref
     ]
-    for item in image_items:
-        path = storage.resolve_for_read(item.private_file_ref or "")
-        media_type = item.source_provenance.get("media_type")
+    if image_items:
         manager = ModelManager(default_timeout_seconds=300)
         provider = LocalMedGemmaVisionProcessor(
             settings.medgemma_model_path, model_revision=MEDGEMMA_REVISION
         )
         manager.register("vision", lambda: _ready(provider))
         try:
-            result = await manager.invoke(
-                "vision",
-                "inspect",
-                VisionInput(evidence_id=item.id, file_path=str(path), media_type=media_type),
-            )
+            for item in image_items:
+                path = storage.resolve_for_read(item.private_file_ref or "")
+                media_type = item.source_provenance.get("media_type")
+                result = await manager.invoke(
+                    "vision",
+                    "inspect",
+                    VisionInput(evidence_id=item.id, file_path=str(path), media_type=media_type),
+                )
+                if not result.observations:
+                    observations.append(
+                        EvidenceObservation(
+                            evidence_id=item.id,
+                            modality=EvidenceModality.IMAGE,
+                            observation_type="visual_observation_not_extracted",
+                            value="The model did not extract a reliable visible characteristic.",
+                            normalized_concept="visual_observation",
+                            state=ObservationState.UNKNOWN,
+                            supporting_source=(
+                                "The uploaded image was processed, but no reliable visible "
+                                "characteristic was extracted."
+                            ),
+                            model_identifier=MEDGEMMA_ID,
+                            model_revision=result.model_revision,
+                            limitations=result.limitations,
+                        )
+                    )
+                    continue
+                observations.extend(
+                    EvidenceObservation(
+                        evidence_id=result.evidence_id,
+                        modality=EvidenceModality.IMAGE,
+                        observation_type=visible.characteristic,
+                        value=visible.description,
+                        normalized_concept=visible.characteristic,
+                        state=ObservationState.POSITIVE,
+                        supporting_source=visible.description,
+                        model_identifier=MEDGEMMA_ID,
+                        model_revision=result.model_revision,
+                        limitations=result.limitations,
+                    )
+                    for visible in result.observations
+                )
         finally:
             await manager.unload_all()
-        observations.extend(
-            EvidenceObservation(
-                evidence_id=result.evidence_id,
-                modality=EvidenceModality.IMAGE,
-                observation_type=visible.characteristic,
-                value=visible.description,
-                normalized_concept=visible.characteristic,
-                state=ObservationState.POSITIVE,
-                supporting_source=visible.description,
-                model_identifier=MEDGEMMA_ID,
-                model_revision=result.model_revision,
-                limitations=result.limitations,
-            )
-            for visible in result.observations
-        )
     return observations
 
 

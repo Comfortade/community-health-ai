@@ -98,7 +98,10 @@ PostGIS searches with a consented coordinate. OSRM is used only for a coordinate
 explicitly marked synthetic; a non-synthetic location gets no external route
 request. Facility capacity and availability remain unknown unless sourced and
 verified. The optional body selector records patient-reported locations with
-laterality and can be skipped.
+laterality and can be skipped. Original front/back SVG views accompany the
+accessible text controls. GRID3 Nigeria v4.0 is imported under CC BY 4.0; v3.0
+rows are preserved as fallback while matching prefers v4.0. Missing
+service/capacity evidence stays unknown.
 
 ## Stage 2 implementation detail
 

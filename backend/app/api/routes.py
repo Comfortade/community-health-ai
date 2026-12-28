@@ -442,7 +442,7 @@ async def _process_case_observations(
         clarification_questions=assessment.clarification_questions,
         clarification_attempts=state.get("clarification_attempts", 0),
         professional_review_required=True,
-        clinical_urgency="unassessed",
+        clinical_urgency=ClinicalUrgency.UNASSESSED,
     )
 
 
@@ -524,7 +524,9 @@ def get_case_assessment(
             AssessmentReviewStatus.AWAITING_CLARIFICATION,
             AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW,
         },
-        clinical_urgency="unassessed",
+        clinical_urgency=(
+            assessment.clinical_urgency if assessment else ClinicalUrgency.UNASSESSED
+        ),
     )
 
 
@@ -538,7 +540,7 @@ def get_case_status(
     database: Annotated[Session, Depends(get_db)],
     principal: Annotated[DemoPrincipal, Depends(get_demo_principal)],
 ) -> CaseStatusResponse:
-    """Return workflow status separately from unassessed clinical urgency."""
+    """Return workflow state and any explicitly assigned professional urgency."""
     case = _patient_case(database, case_id, principal)
     assessment = case.assessment
     return CaseStatusResponse(
@@ -550,7 +552,9 @@ def get_case_status(
             AssessmentReviewStatus.AWAITING_CLARIFICATION,
             AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW,
         },
-        clinical_urgency="unassessed",
+        clinical_urgency=(
+            assessment.clinical_urgency if assessment else ClinicalUrgency.UNASSESSED
+        ),
     )
 
 

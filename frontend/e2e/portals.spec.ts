@@ -12,7 +12,7 @@ async function signIn(page: Page, role: "patient" | "clinician" | "facility") {
     await page.getByLabel("First name or preferred name (optional)").fill("Ama");
     await page.getByLabel("Preferred language").selectOption("pcm");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "How can we help you today?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How we fit help you today?" })).toBeVisible();
     return;
   }
   await page.getByRole("button", { name: "Healthcare professional sign in" }).click();
@@ -60,6 +60,8 @@ test("guest patient journey, professional review, consented referral and updates
       { name: "synthetic-shape.png", mimeType: "image/png", buffer: syntheticPng() },
     ]);
     await patient.getByText("Show where you feel it (optional)").click();
+    await expect(patient.getByRole("img", { name: "Original front view of a human body" })).toBeVisible();
+    await expect(patient.getByRole("img", { name: "Original back view of a human body" })).toBeVisible();
     await patient.locator("#body-selector").getByRole("checkbox", { name: "Left wrist" }).check();
 
     const caseResponse = patient.waitForResponse((response) =>
@@ -67,7 +69,7 @@ test("guest patient journey, professional review, consented referral and updates
     );
     await patient.getByRole("button", { name: "Continue", exact: true }).click();
     const caseId = (await (await caseResponse).json()).id as string;
-    await expect(patient.getByRole("alert")).toContainText("Mock transcript");
+    await expect(patient.getByRole("status")).toContainText("Mock transcript");
     await expect(patient.getByLabel("Review and correct the transcript")).toBeVisible();
     await patient.getByLabel("Review and correct the transcript").fill("My wrist dey pain me after I fall.");
     await patient.getByRole("button", { name: "Confirm transcript and continue" }).click();
@@ -82,14 +84,14 @@ test("guest patient journey, professional review, consented referral and updates
     await patient.screenshot({ path: join(screenshotDir, `${testInfo.project.name}-patient-summary.png`), fullPage: true });
 
     const unauthorized = await patient.request.get(`${api}/api/v1/professional/cases/${caseId}`);
-    expect(unauthorized.status()).toBe(401);
+    expect(unauthorized.status()).toBe(403);
     await patient.getByLabel(/I consent to sharing this case/).check();
     await patient.getByLabel(/I consent to using this location/).check();
     await patient.getByLabel("Latitude").fill("6.5244");
     await patient.getByLabel("Longitude").fill("3.3792");
     await patient.getByLabel("This is a synthetic demonstration location.").check();
     await patient.getByRole("button", { name: "Find a demonstration facility" }).click();
-    await expect(patient.getByRole("heading", { name: "Care options" })).toBeVisible();
+    await expect(patient.getByRole("heading", { name: "Places to get care" })).toBeVisible();
     await expect(patient.getByText("Fictional Mainland Community Clinic")).toBeVisible();
 
     const referralAction = patient.getByRole("button", { name: "Create simulated referral" }).first();
@@ -98,7 +100,9 @@ test("guest patient journey, professional review, consented referral and updates
     await expect(clinician.getByRole("heading", { name: "Case dashboard" })).toBeVisible();
     await clinician.getByRole("button", { name: new RegExp(complaint) }).click();
     await expect(clinician.getByRole("heading", { name: "Evidence and source provenance" })).toBeVisible();
-    await clinician.screenshot({ path: join(screenshotDir, `${testInfo.project.name}-clinician-case.png`), fullPage: true });
+    await clinician.locator(".case-detail").screenshot({
+      path: join(screenshotDir, `${testInfo.project.name}-clinician-case.png`),
+    });
     await clinician.getByLabel("Confirmed clinical urgency").selectOption("urgent");
     await clinician.getByRole("button", { name: "Save clinical review" }).click();
     await expect(clinician.getByRole("status")).toContainText("Professional review saved");
@@ -131,6 +135,7 @@ test("guest patient journey, professional review, consented referral and updates
 });
 
 test("guest intake reports backend errors accessibly", async ({ page }) => {
+  await page.goto("/");
   await page.route(`${api}/api/v1/guest-sessions`, (route) => route.abort());
   await page.getByRole("heading", { name: "Welcome" }).waitFor();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -138,6 +143,7 @@ test("guest intake reports backend errors accessibly", async ({ page }) => {
 });
 
 test("guest intake exposes its pending session state", async ({ page }) => {
+  await page.goto("/");
   await page.route(`${api}/api/v1/guest-sessions`, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 700));
     await route.continue();

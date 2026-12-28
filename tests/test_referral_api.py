@@ -78,6 +78,12 @@ def create_pending_referral(client: TestClient, case_id: str, facility: Facility
         json={"clinical_urgency": "urgent", "evidence_ids": []},
     )
     assert review.status_code == 200
+    assessment = client.get(f"/api/v1/cases/{case_id}/assessment", headers=PATIENT)
+    assert assessment.status_code == 200
+    assert assessment.json()["clinical_urgency"] == "urgent"
+    case_status = client.get(f"/api/v1/cases/{case_id}/status", headers=PATIENT)
+    assert case_status.status_code == 200
+    assert case_status.json()["clinical_urgency"] == "urgent"
     response = client.post(
         f"/api/v1/cases/{case_id}/referrals",
         headers=PATIENT,

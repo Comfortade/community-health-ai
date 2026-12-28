@@ -137,23 +137,27 @@ protocol trace and requires an override reason when changing an existing value.
 
 Facility matching uses source-labelled records and PostGIS radius search. The
 idempotent importer accepts a user-provided CSV plus explicit column mappings.
-[GRID3 Nigeria Health Facilities v3.0](https://data.humdata.org/dataset/a1e3e4bc-3699-4fe1-bd17-b38f4e7108d2)
-is licensed CC BY 4.0 and covers 23 states plus FCT, excluding Lagos. The
-checksum-verified GeoPackage is imported into the local facility directory; it
-has 41,778 source rows, of which 35,773 were imported and 6,005 skipped for
-missing coordinates or a duplicate ID. Source data is non-exhaustive and
-non-validated. Import does not set live availability or service capability.
-Fictional Lagos facilities remain for the synthetic demonstration. The newer
-v4.0 listing is not imported because its reviewed dataset metadata did not
-provide verifiable terms. See [facility data provenance](docs/facility_data.md).
+[GRID3 Nigeria Health Facilities v4.0](https://data.grid3.org/datasets/GRID3::grid3-nga-health-facilities-v4-0)
+is listed under CC BY 4.0 and covers all 36 states and the FCT. The local import
+contains 58,529 records with usable location data; 11,706 source records without
+usable coordinates or IDs are not spatially indexed. GRID3 v3.0 remains preserved
+as a fallback, while matching prefers v4. Neither version establishes current
+facility operation, capabilities or availability. Fictional Lagos facilities
+remain for synthetic demonstrations. See
+[facility data provenance](docs/facility_data.md).
 OSRM routing refuses locations unless explicitly synthetic; automated tests use
 a mock router. Real patient coordinates are not sent to external routing.
 
-To resume or start the official v3.0 download, run
+To resume or start the official v3.0 fallback download, run
 `.venv/bin/python scripts/download_grid3_ranges.py`. It preserves the existing
 partial file, requests verified byte ranges from the HDX resource in parallel,
-and keeps both completed data and temporary ranges below ignored `.tools/`. To
-import into the local database after migrations, run
+and keeps completed data and temporary ranges below ignored `.tools/`. To fetch
+and import the current v4 release, run
+`.venv/bin/python scripts/download_grid3_v4.py`, followed by
+`PYTHONPATH=backend .venv/bin/python scripts/import_grid3_v4.py` with the local
+database configured. The v4 fetcher validates item ID, layer fields, national
+coverage, count and checksum, and resumes verified feature pages. To import v3
+into the local database after migrations, run
 `.venv/bin/python scripts/import_grid3_facilities.py` with the configured
 `DATABASE_URL` and `PYTHONPATH=backend`.
 
@@ -279,15 +283,18 @@ and do not run these models.
 
 ## Current scope and limitations
 
-Stages 1–10 provide the backend, approved model adapters, workflow, responsive
-patient/clinician/facility portals, PostGIS/pgvector storage and simulated
-referral lifecycle, plus full-stack checks. Stage 11 adds guest sessions,
-patient-focused intake, audio normalization, local inference wiring, consented
-location options and case recovery. Browser, PostgreSQL and Metal verification
-for Stage 11 is still outstanding because this sandbox cannot bind loopback or
-access Metal/PostgreSQL. Urgency remains unassessed unless set by a clinician in
-this synthetic demo. No real hospital contact, emergency dispatch, paid API or
-public deployment is included. Use synthetic patient information.
+Stages 1–11 implement guest sessions, patient-focused multimodal intake,
+local-first approved-model inference, consented location selection, imported
+GRID3 v4 facilities, clinician review and simulated referral updates. The
+complete mock browser journey passed in desktop/mobile Chrome; native checks
+and a separate actual-model multimodal run are documented in
+`docs/implementation_report.md`. The PostGIS database contains GRID3 v4 records
+with v3 preserved as fallback. The map’s external tiles may be unavailable
+offline. Pidgin copy still needs native-speaker review, and Safari/iOS recording
+and camera flows still need manual verification. Urgency remains unassessed
+unless a clinician assigns it in the synthetic demo. No real hospital contact,
+emergency dispatch, paid API or public deployment is included. Use synthetic
+patient information.
 
 ## Development recovery
 

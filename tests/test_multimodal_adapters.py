@@ -91,7 +91,50 @@ def test_qwen_adapter_validates_structured_fact_offsets(tmp_path) -> None:
 
     assert result.source_text == source
     assert result.facts[0].evidence_id == evidence_id
+    assert source[result.facts[0].start_offset : result.facts[0].end_offset] == "hand hurts"
+
+
+def test_qwen_adapter_rebases_fragment_spans_to_original_patient_wording(tmp_path) -> None:
+    source = "My hand hurts."
+    evidence_id = uuid4()
+    payload = {
+        "facts": [
+            {
+                "field": "reported_symptom",
+                "value": "hand hurts.",
+                "source_text": "hand hurts.",
+                "start_offset": 0,
+                "end_offset": len("hand hurts."),
+                "verified_by_patient": True,
+            },
+            {
+                "field": "reported_symptom",
+                "value": "unfounded symptom",
+                "source_text": "unrelated model wording",
+                "start_offset": 0,
+                "end_offset": len("unrelated model wording"),
+            },
+        ],
+        "needs_clarification": [],
+    }
+    processor = LocalQwenLanguageProcessor(
+        tmp_path,
+        model_revision="qwen-revision",
+        loader=lambda _path: (object(), object()),
+        generate_fn=lambda *_args, **_kwargs: json.dumps(payload),
+    )
+
+    result = asyncio.run(
+        processor.extract(
+            LanguageInput(evidence_id=evidence_id, source_text=source, language="pcm")
+        )
+    )
+
+    assert len(result.facts) == 1
+    assert result.facts[0].source_text == source
     assert source[result.facts[0].start_offset : result.facts[0].end_offset] == "hand hurts."
+    assert result.facts[0].verified_by_patient is False
+    assert any("could not be aligned" in item for item in result.limitations)
 
 
 def test_qwen_adapter_rejects_malformed_model_output(tmp_path) -> None:

@@ -1,6 +1,7 @@
 """Synthetic-safe facility import, spatial search and route abstraction."""
 
 import csv
+import json
 import math
 import sqlite3
 from dataclasses import dataclass
@@ -200,6 +201,103 @@ def import_grid3_geopackage(
     return imported, errors
 
 
+def import_grid3_v4_json(
+    database: Session,
+    path: Path,
+    *,
+    data_source: str,
+    access_authorized: bool,
+) -> tuple[int, list[str]]:
+    """Import the verified official GRID3 Nigeria v4 ArcGIS feature export.
+
+    The import accepts only a complete FeatureCollection with source IDs and
+    latitude/longitude attributes. Missing-coordinate rows are retained in the
+    source artifact and reported as skipped here because the facility table is
+    spatial. GRID3 service and availability fields are not promoted to current
+    operational or clinical capability claims.
+    """
+    if not access_authorized:
+        raise PermissionError("confirm permitted GRID3 access before importing")
+    if not data_source.strip():
+        raise ValueError("GRID3 import requires an attributed source label")
+
+    with path.open(encoding="utf-8") as source:
+        payload = json.load(source)
+    if not isinstance(payload, dict):
+        raise ValueError("expected a complete GRID3 v4 GeoJSON FeatureCollection")
+    features = payload.get("features")
+    if payload.get("type") != "FeatureCollection" or not isinstance(features, list):
+        raise ValueError("expected a complete GRID3 v4 GeoJSON FeatureCollection")
+    if payload.get("source_record_count") != len(features):
+        raise ValueError("GRID3 v4 feature count does not match its verified source count")
+
+    imported = 0
+    errors: list[str] = []
+    seen_ids: set[str] = set()
+    existing = {
+        record.external_id.removeprefix("grid3-v4:"): record
+        for record in database.scalars(
+            select(Facility).where(Facility.external_id.like("grid3-v4:%"))
+        )
+    }
+    for row_number, feature in enumerate(features, start=1):
+        props = feature.get("properties") or {}
+        try:
+            source_id = str(props.get("unique_id") or "").strip()
+            name = str(props.get("facility_name") or "").strip()
+            latitude = float(props["latitude"])
+            longitude = float(props["longitude"])
+            if not source_id or not name or source_id in seen_ids:
+                raise ValueError
+            if not (
+                math.isfinite(latitude)
+                and math.isfinite(longitude)
+                and -90 <= latitude <= 90
+                and -180 <= longitude <= 180
+            ):
+                raise ValueError
+            seen_ids.add(source_id)
+        except (KeyError, TypeError, ValueError):
+            errors.append(f"GRID3 v4 row {row_number}: missing, duplicate or invalid fields")
+            continue
+
+        external_id = f"grid3-v4:{source_id}"
+        address = ", ".join(
+            str(props.get(key) or "").strip()
+            for key in ("state_standard", "lga_standard", "settlement_name")
+            if str(props.get(key) or "").strip()
+        )
+        record = existing.get(source_id)
+        if record is None:
+            record = Facility(
+                external_id=external_id,
+                name=name,
+                facility_type=str(props.get("facility_type") or "health facility"),
+                latitude=latitude,
+                longitude=longitude,
+                address=address,
+                capabilities={},
+                emergency_services="unknown",
+                availability=FacilityAvailability.UNKNOWN,
+                data_source=data_source,
+                is_simulated=False,
+            )
+            existing[source_id] = record
+        else:
+            record.name = name
+            record.facility_type = str(props.get("facility_type") or "health facility")
+            record.latitude = latitude
+            record.longitude = longitude
+            record.address = address
+            record.data_source = data_source
+        database.add(record)
+        imported += 1
+        if imported % 1000 == 0:
+            database.flush()
+    database.commit()
+    return imported, errors
+
+
 @dataclass(frozen=True)
 class RouteEstimate:
     distance_meters: float
@@ -311,7 +409,9 @@ def match_facilities(
         rows = database.execute(
             text("""SELECT id FROM facilities
           WHERE ST_DWithin(ST_SetSRID(ST_MakePoint(longitude, latitude),4326)::geography,
-          ST_SetSRID(ST_MakePoint(:lon,:lat),4326)::geography,:radius)"""),
+          ST_SetSRID(ST_MakePoint(:lon,:lat),4326)::geography,:radius)
+          AND (external_id NOT LIKE 'grid3-v3:%' OR NOT EXISTS
+          (SELECT 1 FROM facilities AS latest WHERE latest.external_id LIKE 'grid3-v4:%'))"""),
             {"lon": origin[0], "lat": origin[1], "radius": radius_meters},
         )
         ids = [row.id for row in rows]
@@ -320,8 +420,11 @@ def match_facilities(
         )
     else:
         facilities = list(database.scalars(select(Facility)))
+    has_grid3_v4 = any(item.external_id.startswith("grid3-v4:") for item in facilities)
     matches: list[FacilityMatch] = []
     for facility in facilities:
+        if has_grid3_v4 and facility.external_id.startswith("grid3-v3:"):
+            continue
         distance = _distance_meters(origin, facility)
         if distance > radius_meters or facility.availability is FacilityAvailability.UNAVAILABLE:
             continue

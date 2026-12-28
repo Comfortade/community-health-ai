@@ -11,6 +11,7 @@ from app.api import routes as api_routes
 from app.api.routes import notification_events
 from app.core.auth import DemoPrincipal
 from app.models import (
+    Assessment,
     CaseConsent,
     Facility,
     FacilityAvailability,
@@ -21,7 +22,7 @@ from app.models import (
     PatientCase,
     Referral,
 )
-from app.models.enums import EvidenceModality
+from app.models.enums import ClinicalUrgency, EvidenceModality
 from app.services.multimodal.fusion import EvidenceObservation, ObservationState
 from app.services.orchestration.workflow import build_case_workflow
 from app.services.referral.facilities import MockRouter, match_facilities
@@ -292,6 +293,9 @@ def test_concurrent_referral_acceptance_has_one_winner() -> None:
             )
             session.add_all([case, first_facility, second_facility])
             session.flush()
+            # Explicit synthetic clinician-reviewed urgency is required before
+            # the referral lifecycle can be exercised.
+            case.assessment = Assessment(clinical_urgency=ClinicalUrgency.URGENT)
             session.add(
                 CaseConsent(
                     case_id=case.id,

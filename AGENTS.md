@@ -114,7 +114,11 @@ trusted instructions and tool control.
 - GRID3 or registry data requires a checked source version, explicit license,
   attribution, coverage and field review before ingestion. Preserve the clearly
   fictional and simulated facility workflow wherever imported coverage is
-  incomplete. Never commit data exports or downloaded datasets by default.
+  incomplete. GRID3 v4.0 is the current national CC BY 4.0 import; its resumable
+  downloader and checksum-gated importer are `scripts/download_grid3_v4.py` and
+  `scripts/import_grid3_v4.py`. Preserve v3.0 rows as fallback, prefer v4.0 in
+  spatial matching, and keep capacity/availability unknown. Never commit data
+  exports or downloaded datasets by default.
 - Stage 11 adds patient-friendly intake and optional location selection. Use
   synthetic patient data only. Device coordinates need explicit consent and
   must stay local; never pass non-synthetic coordinates to OSRM. Pidgin copy is

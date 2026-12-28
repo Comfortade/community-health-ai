@@ -308,34 +308,36 @@ updates are observed in both portals; a separate actual-model run validates
 speech and visual evidence with source IDs; CI is reproducible; Compose and data
 provenance are documented; no real patient or facility contact occurs.
 
-## Stage 11 — Patient-centered application redesign (active)
+## Stage 11 — Patient-centered application redesign (implementation complete;
+manual compatibility review remains)
 
-- [ ] S11.1 Replace patient bearer-token entry with anonymous guest onboarding,
+- [x] S11.1 Replace patient bearer-token entry with anonymous guest onboarding,
   revocable server-side sessions, HttpOnly cookies, expiry and case ownership.
-- [ ] S11.2 Redesign patient intake around optional English/Pidgin guest details,
+- [x] S11.2 Redesign patient intake around optional English/Pidgin guest details,
   natural-language complaints and optional mixed modality/body-region inputs.
-- [ ] S11.3 Add accessible front/back body-region selection with laterality and
-  preserve selections as patient-reported evidence.
-- [ ] S11.4 Move language copy into separate resources; review Pidgin and route
-  speech recognition by selected language.
+- [x] S11.3 Add original front/back body illustrations, accessible region
+  selection with laterality and preserve selections as patient-reported evidence.
+- [ ] S11.4 Move language copy into separate resources and route speech
+  recognition by selected language. Native-speaker review of Pidgin remains.
 - [ ] S11.5 Add browser-compatible audio recording/upload, transcript review and
-  private validated format handling; verify Safari behavior or document limits.
+  private validated format handling. Safari device verification remains.
 - [ ] S11.6 Add separate camera/file photo controls, previews, removal and safe
-  private storage; verify permission behavior without claiming untested devices.
-- [ ] S11.7 Connect actual approved local ASR, Qwen, MedGemma and E5 inference as
+  private storage. Safari/iOS camera permission verification remains.
+- [x] S11.7 Connect actual approved local ASR, Qwen, MedGemma and E5 inference as
   the normal application path; retain explicit deterministic mock mode only for
   tests and labelled demos, and report failures without mock fallback.
-- [ ] S11.8 Improve adaptive clarification, evidence provenance, non-injury
+- [x] S11.8 Improve adaptive clarification, evidence provenance, non-injury
   handling and patient-friendly summary.
-- [ ] S11.9 Preserve unassessed urgency and clinician review/override; add no
+- [x] S11.9 Preserve unassessed urgency and clinician review/override; add no
   unvalidated triage rules or automatic care denial.
-- [ ] S11.10 Add consented manual/device/map location options, PostGIS proximity
-  search and OSRM routing without sending test coordinates externally.
-- [ ] S11.11 Complete consent-based simulated referral lifecycle and clinician
+- [x] S11.10 Add consented manual/device/map location options, PostGIS proximity
+  search and OSRM routing without sending test coordinates externally; import
+  licensed GRID3 v4 while preserving v3 fallback data.
+- [x] S11.11 Complete consent-based simulated referral lifecycle and clinician
   dashboard updates while keeping facility scope checks.
-- [ ] S11.12 Apply consistent responsive accessible visual design and one clear
+- [x] S11.12 Apply consistent responsive accessible visual design and one clear
   prototype notice.
-- [ ] S11.13 Verify mocked browser journeys separately from actual local model
+- [x] S11.13 Verify mocked browser journeys separately from actual local model
   inference, run backend/Postgres/Ruff/lock/frontend/browser checks, update all
   reports/checkpoints and leave only approved loopback servers running.
 

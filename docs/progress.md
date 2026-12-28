@@ -669,73 +669,84 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
 
 ## Stage 11 checkpoint — patient-centered redesign
 
-### Completed
+### Completed tasks
 
-- Added opaque, revocable, expiring guest sessions, `HttpOnly`/`SameSite=Strict`
-  cookies, server-side digest storage, case ownership, optional name/age/language,
-  and recovery of the current guest and latest case after reload.
-- Reworked the patient welcome/intake, moved English/Pidgin copy into a separate
-  resource, added accessible front/back body-region groups with laterality,
-  separate photo actions, multiple photo preview/removal and responsive controls.
-- Added codec detection, microphone error handling and cleanup, duration/playback,
-  browser-side 16 kHz mono WAV conversion that retains original upload, patient
-  ASR review/correction and local ASR/Qwen/MedGemma API wiring with no mock
-  fallback. Explicit mock mode is identified in API status and the portal.
-- Added separately consented device/manual/map location choice. PostGIS search
-  accepts a consented point; OSRM is called only for explicitly synthetic
-  locations. Generic clarification no longer demands an injury mechanism.
-- No dependencies installed or models downloaded.
+- Implemented guest sessions with expiring/revocable HttpOnly cookies, stored
+  token digests, case ownership, optional patient details, and session recovery.
+- Implemented natural-language and mixed-modality intake, language resources,
+  accessible front/back body-region selection with laterality, original SVG body
+  illustrations, upload previews/removal, audio recording/transcript correction,
+  patient-friendly summaries and provisional evidence provenance.
+- Connected local ASR, Qwen and MedGemma in sequential inference with explicit
+  mock mode and no local-to-mock fallback. Five approved model smoke checks ran
+  independently with synthetic inputs; a separate actual Pidgin audio+text+image
+  API workflow passed using African Voices, Qwen and MedGemma.
+- Implemented consented device/manual/map location choices, PostGIS proximity
+  search, simulated OSRM restrictions, patient/clinician/facility referral flow,
+  audit and live portal updates. No real hospital was contacted.
+- Verified GRID3 v4 CC BY 4.0 source, checksum, 70,235-record count and all
+  36 states plus FCT. Imported 58,529 records with usable location fields;
+  skipped 11,706 without usable spatial/source fields. Existing 35,773 v3 rows
+  remain preserved; matching now prefers v4 when present.
+- Ran desktop/mobile Chrome mock journeys, saved screenshots, applied the Stage
+  11 PostgreSQL migration and passed Alembic drift and live PostgreSQL checks.
 
 ### Currently active task
 
-- Stage 11 implementation is in place. Required browser/PostgreSQL/Metal
-  verification and any resulting fixes remain blocked by this sandbox.
+- None. Implementation and automated verification are complete. API and frontend
+  are running on loopback; API status reports `inference_mode: local`.
 
-### Pending tasks
+### Pending tasks / manual limitations
 
-- Finish acceptance: native-speaker Pidgin review and complete screen copy, body
-  illustration, actual inference on all five approved models, real Safari
-  microphone/camera behavior, PostgreSQL migration/drift/integration, desktop and
-  mobile Playwright journey with screenshots, and dashboard refinements if those
-  browser checks identify gaps.
+- A Nigerian Pidgin native speaker must review the translations and terminology.
+- Actual Safari and iOS microphone/camera permission, codec, and upload behavior
+  still requires device/browser testing. Automated browser coverage used Chrome.
+- OSM map tiles require internet; manual coordinates work without tiles. Facility
+  availability and clinical capabilities remain unknown. No clinical triage rules
+  or authoritative guidance corpus are loaded.
 
-### Files created or modified
+### Files created or modified in this final continuation
 
-- Added guest-session model/migration, local inference service, patient
-  translations and revised Playwright journeys. Updated guest auth, status,
-  consent/location schema and routing, audio storage validation, workflow mode,
-  frontend API/UI/styles, tests, `.env.example`, `AGENTS.md`, README, architecture,
-  implementation plan/report and progress.
+- `scripts/download_grid3_v4.py` and `scripts/import_grid3_v4.py`; ignored source
+  download at `.tools/datasets/GRID3_NGA_health_facilities_v4_0.geojson`.
+- GRID3 v4 JSON importer and v4-preferred matching in
+  `backend/app/services/referral/facilities.py`, with synthetic importer/search
+  tests in `tests/test_facility_import.py` and `tests/test_facility_matching.py`.
+- Original body illustrations and responsive styles in `frontend/src/App.tsx`
+  and `frontend/src/styles.css`; accessible illustration assertions in
+  `frontend/e2e/portals.spec.ts`.
+- Updated `docs/facility_data.md`, implementation plan/report, README and this
+  progress checkpoint. No dependency was installed and no AI model was downloaded.
 
-### Dependencies installed / models downloaded
+### Verification results
 
-- None. Existing uv/npm environments and approved model caches were reused.
+- Default suite: **90 passed, 11 skipped**. Ruff passed. Full lock check and
+  frontend production build passed after the final illustration change.
+- Live PostgreSQL suite: **8 passed**. `alembic upgrade head` completed and
+  `alembic check` reported no upgrade operations. Compose DB is healthy.
+- Playwright: the complete synthetic patient/clinician/facility journey, errors
+  and pending state passed in desktop and mobile Chrome. Final run includes
+  accessible front/back illustration assertions; six tests total.
+- Native model smoke (one model per process; measured inference latency and
+  process peak RSS): Whisper Small 1,699.1 ms / 736,608,256 B; African Voices
+  Naija Small 1,471.6 ms / 681,820,160 B; Qwen3.5-2B 6,608.0 ms / 819,773,440 B;
+  MedGemma 1.5 4B 7,090.6 ms / 1,294,745,600 B; E5 query 3,418.8 ms and passage
+  58.4 ms / 943,636,480 B. All returned validated output and unloaded.
+- Separate actual Pidgin multimodal API workflow passed in 46,630.3 ms with
+  African Voices Naija Small, Qwen3.5-2B and MedGemma 1.5 4B; it produced six
+  evidence records and seven structured observations from synthetic inputs.
+- Mocked Playwright outputs are distinct from actual native model results.
+  Screenshot images and downloaded source records remain ignored local files.
 
-### Tests passed or failed
+### Dependencies, models, blockers and exact next action
 
-- Full suite: 87 passed, 11 optional skips. Ruff and `uv lock --check` passed;
-  frontend TypeScript build passed, and Playwright listed all six desktop/mobile
-  cases. Focused Stage 11 migration advanced a SQLite
-  schema stamped at `0e6d1e2a6f34` to `4adac6110e21`.
-- Explicit local-mode missing-model test returned 503, left case intake state
-  intact, and verified no mock fallback.
-- Native Qwen smoke attempt failed before inference because `mlx.core` reported
-  no Metal device in the sandbox. No model output was produced.
-- PostgreSQL migration could not connect to `127.0.0.1:5432` (`Operation not
-  permitted`). Uvicorn could not bind `127.0.0.1:8765` (`operation not
-  permitted`), so browser tests did not run and app servers are not running.
-  No privilege escalation or macOS security change was attempted.
-
-### Blockers
-
-- Normal local access is needed for loopback servers, local PostgreSQL/PostGIS,
-  Chrome process control and Metal inference. Safari device checks also require
-  manual testing. No extra privilege was requested.
-
-### Exact next action
-
-- After approval for normal local execution outside these sandbox restrictions,
-  apply/check the Stage 11 PostgreSQL migration, run desktop/mobile Playwright
-  in explicit mock mode, leave API/Vite on loopback, and separately execute the
-  cached approved models in the Metal-enabled host. Until approved, do not retry
-  blocked operations or request privilege automatically.
+- Dependencies installed in this continuation: **none**. AI model downloads in
+  this continuation: **none**. Existing approved cached checkpoints were reused.
+- Outstanding blockers are manual: native-speaker Pidgin review and actual
+  Safari/iOS media testing. No automatic or system-level security change was
+  made.
+- Exact next action: have a Nigerian Pidgin speaker review the language resources
+  and manually verify Safari/iOS microphone/camera behavior. Then update the
+  corresponding manual-review items in `docs/implementation_plan.md` and this
+  checkpoint. Current verified local endpoints remain at `127.0.0.1:5173`,
+  `127.0.0.1:8765` and Swagger at `127.0.0.1:8765/docs`.

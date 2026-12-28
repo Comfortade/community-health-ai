@@ -7,6 +7,7 @@ from app.services.referral.facilities import (
     FacilityCsvMapping,
     import_facility_csv,
     import_grid3_geopackage,
+    import_grid3_v4_json,
 )
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -129,5 +130,44 @@ def test_grid3_geopackage_import_checks_license_coordinates_and_is_idempotent(tm
         )
         assert imported_again == imported
         assert repeated_errors == errors
+        assert len(list(database.scalars(select(Facility)))) == 1
+    engine.dispose()
+
+
+def test_grid3_v4_feature_collection_import_is_guarded_and_idempotent(tmp_path) -> None:
+    file = tmp_path / "synthetic-grid3-v4.geojson"
+    file.write_text(
+        '{"type":"FeatureCollection","source_record_count":2,"features":['
+        '{"type":"Feature","geometry":{"type":"Point","coordinates":[3.4,6.5]},'
+        '"properties":{"unique_id":"v4-1","facility_name":"Synthetic Clinic",'
+        '"facility_type":"Primary health centre","latitude":6.5,"longitude":3.4,'
+        '"state_standard":"Synthetic State","lga_standard":"Synthetic LGA",'
+        '"settlement_name":"Synthetic Town","functional":"Functional"}},'
+        '{"type":"Feature","geometry":null,"properties":{"unique_id":"v4-2",'
+        '"facility_name":"No Coordinates","latitude":null,"longitude":null}}]}'
+    )
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    source_label = "GRID3 NGA Health Facilities v4.0; CC BY 4.0; synthetic test"
+    with Session(engine) as database:
+        with pytest.raises(PermissionError):
+            import_grid3_v4_json(
+                database, file, data_source=source_label, access_authorized=False
+            )
+        imported, errors = import_grid3_v4_json(
+            database, file, data_source=source_label, access_authorized=True
+        )
+        assert imported == 1
+        assert len(errors) == 1
+        record = database.scalar(select(Facility))
+        assert record is not None
+        assert record.external_id == "grid3-v4:v4-1"
+        assert record.address == "Synthetic State, Synthetic LGA, Synthetic Town"
+        assert record.availability is FacilityAvailability.UNKNOWN
+        assert record.capabilities == {}
+        assert record.is_simulated is False
+        assert import_grid3_v4_json(
+            database, file, data_source=source_label, access_authorized=True
+        )[0] == 1
         assert len(list(database.scalars(select(Facility)))) == 1
     engine.dispose()

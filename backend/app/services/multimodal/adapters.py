@@ -171,18 +171,24 @@ class LocalQwenLanguageProcessor:
         start = time.perf_counter()
         response = await asyncio.to_thread(self._generate, prompt)
         payload = _json_payload(response)
-        facts = [
-            ExtractedFact.model_validate({**item, "evidence_id": request.evidence_id})
-            for item in payload.get("facts", [])
-        ]
+        facts, alignment_warnings = _validated_extracted_facts(payload, request)
+        clarification_values = payload.get("needs_clarification", [])
+        needs_clarification = (
+            [item for item in clarification_values if isinstance(item, str)]
+            if isinstance(clarification_values, list)
+            else []
+        )
         result = LanguageResult(
             evidence_id=request.evidence_id,
             model_identifier=self.model_identifier,
             model_revision=self.model_revision,
             source_text=request.source_text,
             facts=facts,
-            needs_clarification=payload.get("needs_clarification", []),
-            limitations=["Extracted evidence is unverified and is not a clinical assessment."],
+            needs_clarification=needs_clarification,
+            limitations=[
+                "Extracted evidence is unverified and is not a clinical assessment.",
+                *alignment_warnings,
+            ],
             latency_ms=(time.perf_counter() - start) * 1000,
         )
         return result
@@ -370,6 +376,67 @@ def _language_prompt(request: LanguageInput) -> str:
         f"Evidence ID: {request.evidence_id}\nLanguage: {request.language}\n"
         f"Source data JSON: {json.dumps(request.source_text, ensure_ascii=False)}"
     )
+
+
+def _validated_extracted_facts(
+    payload: dict[str, Any], request: LanguageInput
+) -> tuple[list[ExtractedFact], list[str]]:
+    """Rebase model source spans onto the exact original patient wording."""
+    raw_facts = payload.get("facts", [])
+    if not isinstance(raw_facts, list):
+        return [], ["Qwen facts were omitted because the structured facts field was invalid."]
+
+    facts: list[ExtractedFact] = []
+    omitted = False
+    for item in raw_facts:
+        if not isinstance(item, dict):
+            omitted = True
+            continue
+        field = item.get("field")
+        value = item.get("value")
+        if not isinstance(field, str) or not isinstance(value, str) or not value.strip():
+            omitted = True
+            continue
+        excerpt = item.get("source_text")
+        model_start = item.get("start_offset")
+        model_end = item.get("end_offset")
+        start_offset = -1
+        end_offset = -1
+        if isinstance(excerpt, str) and isinstance(model_start, int) and isinstance(model_end, int):
+            excerpt_start = request.source_text.find(excerpt)
+            if excerpt_start >= 0:
+                candidate_start = excerpt_start + model_start
+                candidate_end = excerpt_start + model_end
+                if 0 <= candidate_start < candidate_end <= len(request.source_text):
+                    if request.source_text[candidate_start:candidate_end] == value:
+                        start_offset, end_offset = candidate_start, candidate_end
+        if start_offset < 0:
+            start_offset = request.source_text.find(value)
+            if start_offset >= 0:
+                end_offset = start_offset + len(value)
+        if start_offset < 0:
+            omitted = True
+            continue
+        try:
+            facts.append(
+                ExtractedFact(
+                    field=field,
+                    value=request.source_text[start_offset:end_offset],
+                    source_text=request.source_text,
+                    start_offset=start_offset,
+                    end_offset=end_offset,
+                    evidence_id=request.evidence_id,
+                    verified_by_patient=False,
+                )
+            )
+        except ValueError:
+            omitted = True
+    warnings = (
+        ["Some Qwen facts were omitted because they could not be aligned to patient wording."]
+        if omitted
+        else []
+    )
+    return facts, warnings
 
 
 def _json_payload(response: str) -> dict[str, Any]:

@@ -132,3 +132,43 @@ def test_routing_failure_is_reported_as_a_match_limitation() -> None:
     finally:
         session.close()
         engine.dispose()
+
+
+def test_grid3_v4_records_take_precedence_without_deleting_v3() -> None:
+    engine, session = make_database()
+    try:
+        source_rows = []
+        for version in ("v3", "v4"):
+            source_rows.append(
+                Facility(
+                    external_id=f"grid3-{version}:same-source-id",
+                    name=f"GRID3 {version.upper()} facility",
+                    facility_type="clinic",
+                    latitude=6.52,
+                    longitude=3.38,
+                    address="Synthetic State",
+                    capabilities={},
+                    emergency_services="unknown",
+                    availability=FacilityAvailability.UNKNOWN,
+                    data_source=f"GRID3 {version.upper()} synthetic fixture",
+                    is_simulated=False,
+                )
+            )
+        session.add_all(source_rows)
+        session.commit()
+
+        results = match_facilities(
+            session,
+            origin=(3.379, 6.524),
+            required_capabilities=set(),
+            consented=True,
+            synthetic_location=True,
+            requirements_authorized=True,
+        )
+        returned_ids = {item.facility.external_id for item in results}
+        assert "grid3-v4:same-source-id" in returned_ids
+        assert "grid3-v3:same-source-id" not in returned_ids
+        assert session.query(Facility).filter_by(external_id="grid3-v3:same-source-id").one()
+    finally:
+        session.close()
+        engine.dispose()

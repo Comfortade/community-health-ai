@@ -382,83 +382,88 @@ installed Chrome binary. No browser binary or model framework was downloaded for
 Stage 10. Stage 10 is complete; no public deployment or contact with a real
 facility occurred.
 
-## Stage 11: patient-centered application redesign (in progress)
+## Stage 11: patient-centered application redesign
 
-### Implemented so far
+### Implemented
 
-- Patient onboarding is account-free and asks optional preferred name, coarse
-  age/unknown and English/Pidgin. The API issues a random opaque HttpOnly,
-  SameSite=Strict cookie with a configurable expiry. Only its SHA-256 digest is
-  stored; sessions can be revoked. Case authorization is bound to the guest
-  patient and current-session recovery returns the latest owned case. Patient
-  credentials are absent from frontend storage and URLs. Professional role and
-  facility authorization remain separate.
-- The patient intake now uses the requested English headline, natural-language
-  complaint and Continue action. Text, audio, image or optional body-region
-  selection can be submitted. The body-region control has accessible front/back
-  groups, multiple selection, laterality and skip behavior. Selected regions
-  are stored as patient-reported evidence.
-- English/Pidgin text is in a separate module. Several Pidgin strings still
-  require native-speaker review and not every screen is fully translated.
-- Recording dynamically chooses an available MP4/WebM/Ogg codec, handles
-  permission failures, exposes duration/playback and releases the microphone.
-  Browser-decoded audio gets a 16 kHz mono WAV model-input copy while the
-  original remains private. Backend checks WAV, MP4, WebM, Ogg, MP3 and FLAC
-  signatures. ASR results are saved as unconfirmed evidence for patient
-  correction/confirmation.
-- Normal inference mode is `local`. English/Pidgin Whisper, Qwen and MedGemma
-  adapters are wired sequentially through the API. Explicit `mock` mode is for
-  tests and is identified in the status response and banner; local failures
-  return a sanitized processing error without mock fallback. E5 remains wired
-  at the retrieval-provider layer; because no authoritative guidance corpus is
-  loaded, intake does not claim E5-backed clinical guidance.
-- Photo capture and file selection are separate. Image preview, removal,
-  multiple selection and existing server-side metadata stripping remain.
-- Location can be permission-requested, entered by coordinates or selected on
-  a map after separate case/location consent. PostGIS matching can use the
-  consented point; OSRM is enabled only for coordinates explicitly marked
-  synthetic. Non-synthetic coordinates are not sent to external routing.
-- Removed the required mechanism question from generic clarification because it
-  can force an injury framing for unrelated symptoms. Current graph questions
-  are based on missing body location/onset and unknown/conflicting evidence.
-  Patient summaries use patient-friendly headings, hide photo sections when no
-  photo exists, and explain that observations are provisional.
+- Account-free onboarding creates opaque, expiring and revocable guest sessions.
+  The API stores only a digest, uses an HttpOnly/SameSite cookie, and binds case
+  access to that guest. Professional login and facility scope checks remain
+  separate. No patient token is put in frontend code or URLs.
+- The patient portal accepts natural-language concerns and optional audio, photos
+  and structured body locations. It now has original front/back body illustrations
+  with accessible text controls, optional laterality, upload previews/removal,
+  codec-aware recording, transcript correction and patient-centered summaries.
+- English/Pidgin resources remain separate. Language selection routes ASR to the
+  approved English Whisper or African Voices model. Patient corrections remain
+  distinct from raw ASR output.
+- Actual local models are the default. Qwen and MedGemma process sequentially;
+  explicitly selected mock mode is labeled. Missing local model/runtime failures
+  return an error and do not silently switch to mock output. E5 is verified in
+  the retrieval provider, but there is no authoritative clinical corpus loaded,
+  so no E5-backed clinical guidance is claimed.
+- Patient location is used only after consent; patients can use device location,
+  enter coordinates or select a point. PostGIS performs proximity search. OSRM
+  receives only locations explicitly marked synthetic. Facility capability and
+  availability remain unknown unless independently verified.
+- Clinician review, case-level professional authorization, simulated referral,
+  facility accept/reject and patient journey statuses retain persistent event
+  history and portal updates. No actual hospital was contacted and no automatic
+  clinical urgency rule was added.
+- Official GRID3 Nigeria Health Facilities v4.0 was verified as CC BY 4.0, version
+  October 2026, 70,235 source rows, and 36 states plus FCT. The ignored source file
+  is 69,134,334 bytes (SHA-256
+  `0eea1d7a5c44143cac9d82819c2f8d57e6646ab997e2f4784ec5fc9ac2c3eb44`). 58,529
+  rows with usable spatial/source fields were imported; 11,706 rows were skipped.
+  The existing 35,773 v3 rows remain as fallback, but matching prefers v4 to avoid
+  returning duplicate versions. See `docs/facility_data.md`.
 
-### Verification in this sandbox
+### Verification
 
-- Full default suite: 87 passed, 11 optional skips. Ruff and `uv lock --check`
-  passed. Frontend TypeScript production build passed, and Playwright discovers
-  all six desktop/mobile cases. Browser execution remains blocked by loopback
-  restrictions.
-- Focused API/storage/model-contract suites passed during implementation;
-  explicit local-mode failure testing confirms missing Qwen files produce a 503
-  and leave the case unprocessed rather than substituting mocks.
-- The guest/session, preferred-name and consent/location migration ran against a
-  focused SQLite database stamped at the previous Stage 10 revision.
-- A native Qwen smoke test was attempted with the existing cached model and
-  failed at MLX initialization: this sandbox exposes no Metal device. This is
-  not an inference result and no model output was produced. Stage 10's earlier
-  native results remain separate and do not verify this new API integration.
-- PostgreSQL on `127.0.0.1:5432` is denied by sandbox networking, and Uvicorn
-  could not bind `127.0.0.1:8765` (`operation not permitted`). Therefore Stage
-  11 Playwright browser verification, live PostgreSQL/Alembic drift checks,
-  screenshots and leaving both servers running could not be completed here.
-  No privilege escalation or macOS security change was attempted.
+- Backend: `pytest -q` passed **90**, skipped **11** optional tests. Ruff passed.
+- PostgreSQL: Compose database healthy; `alembic upgrade head` succeeded;
+  `alembic check` reported no schema drift; live PostgreSQL integration passed
+  **8/8**.
+- Frontend: Playwright passed **6/6** desktop/mobile Chrome cases, including the
+  full synthetic patient journey, accessibility-visible errors/loading, evidence
+  review, facility matching, referral lifecycle and original front/back body
+  illustration. The tests explicitly used mock AI. Screenshots are saved at
+  `frontend/test-results/screenshots/desktop-chrome-patient-summary.png`,
+  `desktop-chrome-clinician-case.png`, `mobile-chrome-patient-summary.png` and
+  `mobile-chrome-clinician-case.png`. Clinician screenshots capture the selected
+  case detail panel so older synthetic queue fixtures do not obscure it.
+- Actual native model checks used one process per model, synthetic input, validated
+  structured output and confirmed unload. Latest isolated inference latency and
+  process peak RSS:
 
-### Remaining work
+  | Approved model | Inference latency | Process peak RSS |
+  | --- | ---: | ---: |
+  | Whisper Small (English) | 1,699.1 ms | 736,608,256 B |
+  | African Voices Naija Small | 1,471.6 ms | 681,820,160 B |
+  | Qwen3.5-2B | 6,608.0 ms | 819,773,440 B |
+  | MedGemma 1.5 4B (approved MLX 4-bit) | 7,090.6 ms | 1,294,745,600 B |
+  | Multilingual E5 Small (query) | 3,418.8 ms | 943,636,480 B |
+  | Multilingual E5 Small (passage) | 58.4 ms | 943,636,480 B |
 
-- Run the full Stage 11 desktop/mobile Playwright journeys and capture revised
-  screenshots once loopback bind/browser management is permitted.
-- Verify the new migration and facility consent path against the running local
-  PostgreSQL/PostGIS service; run the complete Stage 11 integration journey.
-- Run actual English and Nigerian Pidgin ASR, Qwen, MedGemma and E5 through the
-  revised configured application path in a Metal-enabled host context. Compare
-  actual inference separately from deterministic tests and report latency/RSS.
-- Finish native-speaker review, complete Pidgin consistency, and test Safari
-  recording, camera permission, file input and audio decoding on actual Safari.
-- Add or refine a body illustration and finish clinician-dashboard changes
-  only after desktop/mobile browser review confirms the existing professional
-  workspace meets the requested evidence and journey needs.
+- A separate end-to-end actual-model Pidgin workflow used synthetic speech and
+  image plus corrected text. African Voices, Qwen and MedGemma produced structured
+  evidence; seven structured observations were fused from six records in 46.6 s.
+  These actual inference results are distinct from mocked Playwright outputs.
+- The approved models and runtime were already cached. Stage 11 installed no
+  dependencies or AI models. The v4 facility dataset is source data, not a model.
 
-No new dependencies, model downloads, paid APIs, public deployment or real
-facility contact occurred in Stage 11.
+### Remaining manual limitations
+
+- Pidgin copy requires review by a Nigerian Pidgin speaker; it should not be
+  treated as fully localized before that review.
+- Real Safari and iOS recording/camera permissions, codec support and file chooser
+  behavior require device testing. Automated browsers used Google Chrome only.
+- External map tiles can be unavailable offline. The app has manual coordinates.
+  GRID3 is static and non-exhaustive; imported records do not prove facility
+  operation, suitability, services or capacity. No authoritative guidance corpus,
+  validated triage protocol, emergency dispatch or production deployment exists.
+
+The API and frontend are intended to remain bound to `127.0.0.1` for manual
+inspection. The API should run with `INFERENCE_MODE=local`; the browser test
+results above were produced in explicit mock mode. No remote Git push or public
+service deployment was performed.

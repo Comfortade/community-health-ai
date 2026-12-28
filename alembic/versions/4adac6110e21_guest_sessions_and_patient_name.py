@@ -41,7 +41,6 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(["patient_id"], ["patients.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("token_digest"),
     )
     op.create_index("ix_guest_sessions_patient_id", "guest_sessions", ["patient_id"])
     op.create_index("ix_guest_sessions_token_digest", "guest_sessions", ["token_digest"], unique=True)
