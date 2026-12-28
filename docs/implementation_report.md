@@ -221,9 +221,10 @@ Stage 2–5 scope or is an explicit deployment/data dependency:
 Urgency remains unassessed; there is no autonomous clinical triage, emergency
 dispatch or real hospital notification.
 
-Stages 7 and 8 are implemented and verified. Stage 9 source is implemented and
-the production build plus synthetic API workflow pass. A manual browser review
-of the interactive screens remains the last Stage 9 verification item.
+Stages 7–9 are implemented and verified. Stage 10 completed the desktop/mobile
+browser review, full simulated referral journey, actual local multimodal smoke
+workflow, CI configuration, Compose checks and GRID3 v3.0 source import; details
+and current limitations follow below.
 
 ## Stage 7: triage support and facility matching
 
@@ -354,21 +355,29 @@ Process peak RSS values were 789,463,040 bytes after Whisper and a cumulative
 isolated per-model peak memory. This is an engineering smoke check, not clinical
 validation. The Playwright/API workflow is mocked with respect to AI inference.
 
-GRID3 Nigeria Health Facilities v3.0 official HDX metadata identifies CC BY
-licensing and 23-state-plus-FCT coverage that excludes Lagos. Its official
-31.9 MiB GeoPackage download is progressing unusually slowly (around 10 KB/s),
-so field/schema review and an attributed import remain incomplete. The fictional
-facility workflow is still used and is labeled simulated. The newer v4.0 listing
-was not imported because verifiable use terms were not available in the reviewed
-metadata. No GRID3 data is committed.
+GRID3 Nigeria Health Facilities v3.0 official HDX metadata and release notes
+identify CC BY 4.0 terms and 23-state-plus-FCT coverage that excludes Lagos.
+The 33,513,472-byte GeoPackage was verified by SHA-256
+`db66a5536009c8fc39b30b25b80fd7b99e9f54d8baba40f9f29a005e839f81bd`. Of 41,778
+source rows, 35,773 facilities with valid coordinates and unique source IDs were
+imported; 6,004 rows lacked coordinates and one additional row duplicated a
+valid source ID. The second full import updated the same rows without duplicates.
+All imported capability and availability values remain unknown, and all records
+are labeled as non-simulated source records. Source notes characterize the data
+as non-exhaustive and non-validated. Fictional Lagos facilities remain for the
+synthetic browser journey. The newer v4.0 listing was not imported because
+verifiable use terms were not available in the reviewed metadata. The dataset
+file remains local and ignored by Git; [provenance and mappings](facility_data.md)
+record the import details.
 
-**Current Stage 10 verification:** Python suite 78 passed, 11 optional skips;
-Ruff, `uv lock --check`, and frontend production build passed. All 4 Playwright
-desktop/mobile journey and accessible failure-state tests passed. Live
-PostgreSQL integration passed 8/8, and Alembic found no schema drift. API health,
-status, Swagger, and Vite returned on loopback and both app servers remain
-running. A sandboxed Chrome attempt failed because the sandbox could not manage
-browser processes; the authorized local run passed on the same installed Chrome
-binary. No browser binary or model framework was downloaded for Stage 10. GRID3
-v3.0 use terms are verified, but its very slow 31.9 MiB download has not yet
-finished, so schema review and dataset import remain the sole open Stage 10 item.
+**Current Stage 10 verification:** Python suite 80 passed, 11 optional skips;
+Ruff, `uv lock --check`, and frontend production build passed. All 6 Playwright
+desktop/mobile journey, accessible failure-state and delayed loading-state tests
+passed against both PostgreSQL and isolated SQLite. Live PostgreSQL integration
+passed 8/8 after the GRID3 import, and Alembic found no schema
+drift. API health, status, Swagger and Vite returned on loopback and both app
+servers remain running. A sandboxed Chrome attempt failed because the sandbox
+could not manage browser processes; the authorized local run passed on the same
+installed Chrome binary. No browser binary or model framework was downloaded for
+Stage 10. Stage 10 is complete; no public deployment or contact with a real
+facility occurred.

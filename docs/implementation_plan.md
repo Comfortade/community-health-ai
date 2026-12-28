@@ -294,10 +294,10 @@ intake.
   browser tests using runner-installed Google Chrome; do not expose services.
 - [x] S10.8 Verify ARM64 Compose health/migrations and document host Metal vs
   container constraints and reproducible startup/test/demo steps.
-- [ ] S10.9 Check GRID3 source and license, then import a pinned dataset with
-  attribution. Official v3.0 metadata verifies CC BY but its 31.9 MiB package
-  download is currently progressing at about 10 KB/s; fictional facilities
-  remain the active demo source until download, schema review and import finish.
+- [x] S10.9 Check GRID3 source and license, then import a pinned dataset with
+  attribution. Imported 35,773 valid unique GRID3 v3.0 facilities under CC BY
+  4.0 after checksum and GeoPackage layer/CRS verification. Skipped 6,004 rows
+  with missing coordinates and one duplicate ID; preserved fictional Lagos data.
 - [x] S10.10 Complete security/deployment review, update docs/progress and create
   a local verified checkpoint. No public deployment, real notifications or paid
   APIs.

@@ -532,44 +532,36 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, Stage 8
 - Node.js 26.15.1 and npm 11.21.3 were installed via Homebrew after user
   approval. `npm install` added 73 frontend packages, with zero audit
   vulnerabilities. Python and model installations were unchanged in Stage 9;
-  no model or registry data was downloaded.
-- Latest backend suite: 78 passed, 11 skipped. Ruff and `uv lock --check` passed.
-  Live PostgreSQL suite: 8 passed, including PostGIS matching, concurrent
-  referral acceptance with one winner, and SSE `Last-Event-ID` recovery/scope.
-  Alembic drift check passed; Stage 8 migration is applied to the loopback-only
-  Compose database. Frontend production build passed (Vite 6.4.6); the synthetic
-  end-to-end API test passed. Frontend, Swagger, API health and allowed-origin
-  CORS preflight return HTTP 200 on loopback.
-- No frontend browser-level QA has been performed. The API and Vite servers are
-  running on `127.0.0.1:8765` and `127.0.0.1:5173` for user inspection.
-- Stage 10 has started. Google Chrome is installed at the system application
-  path, Docker Compose PostgreSQL is healthy on loopback, and all five approved
-  model snapshots remain cached. GRID3's current v4.0 is listed by GRID3 for
-  October 2026; v3.0 release notes explicitly state CC BY 4.0, while v4.0
-  license/download metadata is still being verified before data ingestion.
+  no model or registry data was downloaded in Stage 9. Stage 10 added only the
+  local Playwright test dependency; GRID3 v3.0 is public source data and contains
+  no patient information.
+- Current Stage 10 test results and limitations are in the completion checkpoint
+  below. Both requested inspection servers remain on loopback.
 
 ### Exact next action
 
-- Finish the slow official GRID3 v3.0 package transfer, inspect its schema and
-  license metadata, then import it idempotently with attribution if the file is
-  valid. Otherwise keep the simulated facility fixtures and record the exact
-  failure. Continue from the preserved partial file/session 92870. Keep both app
-  servers running at `http://127.0.0.1:5173` and `http://127.0.0.1:8765/docs`.
+- No Stage 10 implementation tasks remain. Keep both local servers running at
+  `http://127.0.0.1:5173` and `http://127.0.0.1:8765/docs` for inspection.
 
-## Stage 10 live checkpoint
+## Stage 10 completion checkpoint
 
-Updated: 2026-12-28. Stages 1–9 are implemented; Stage 10 S10.1–S10.8 and
-S10.10 are complete. S10.9 is active (official GRID3 v3.0 download/import).
-Verified local checkpoint: `2890723` (`feat: verify full-stack stage 10
-workflows`).
+Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
+`2890723` (browser/native/CI foundation) and `dc596cf` (resumable GRID3 fetch);
+this final completion checkpoint records the verified import.
 
 ### Completed
 
 - Playwright is a project-local frontend dependency (`@playwright/test`), with
   installed Chrome channel and desktop/mobile viewport projects. No browser
   binary was downloaded. The complete synthetic patient → clinician → facility
-  journey and accessible failed-request state passed: 4 browser tests across
-  desktop and mobile. Screenshots are in ignored `frontend/test-results/`.
+  journey, accessible failed-request state, and delayed submission/loading state
+  passed: 6 browser tests across desktop and mobile. Screenshots are in ignored
+  `frontend/test-results/`.
+- The six-test suite passed against both the PostgreSQL-backed local app and an
+  isolated SQLite setup matching CI. The first SQLite attempt failed because
+  its alternate Vite port was not on the API's hard-coded CORS list; CORS is now
+  configurable through `CORS_ALLOWED_ORIGINS`, retains the two loopback defaults,
+  and both paths pass.
 - Browser tests verified language selection, complaint, generated audio/image
   upload, patient transcript correction, follow-up, professional review,
   fictional facility match, simulated notification, acceptance, en-route,
@@ -591,41 +583,31 @@ workflows`).
   healthy on loopback. Alembic upgrade and fictional facility seed succeeded.
   Metal inference is documented as host-only; it is unavailable inside Linux
   Compose containers.
-- Full Python suite: 78 passed, 11 optional skips. Ruff, `uv lock --check`,
+- Full Python suite: 80 passed, 11 optional skips. Ruff, `uv lock --check`,
   and Vite production build passed. A sandbox-only Chrome attempt failed at
-  process management; rerunning with approved local execution passed all 4.
+  process management; rerunning with approved local execution passed all 6.
 
 ### Currently active task
 
-- S10.9: retrieve and inspect the licensed GRID3 v3.0 GeoPackage before adding
-  a reproducible importer. Transfer has been unusually slow, around 10 KB/s.
-  Byte-range support was confirmed, and `scripts/download_grid3_ranges.py` now
-  resumes the saved prefix using eight verified parallel ranges. The 10.8 MB
-  prefix plus range parts are under `.tools/datasets/`; current downloader
-  session is 81358. This version covers 23 states and FCT but excludes Lagos.
+- None. The download, checksum/schema review, attribution, import and both test
+  paths are complete.
 
 ### Pending tasks
 
-- S10.9: finish transfer, inspect data fields/coordinates and source metadata,
-  implement and test an attributed, idempotent import if valid. Keep fictional
-  Lagos demo facilities for the browser journey because GRID3 v3 excludes Lagos.
-- S10.10: final security/diff review, check live endpoints and SSE/CORS scope,
-  update all checkpoint details, stage only source/docs/workflow files and make
-  a local commit. Do not commit `.tools`, media, screenshots, `.env`, caches,
-  model weights or any dataset file.
+- None within Stage 10. Stage 11 has not been requested. Keep app inspection on
+  `127.0.0.1:5173` and Swagger at `127.0.0.1:8765/docs`.
 
 ### Files created or modified in Stage 10
 
 - Added `.github/workflows/ci.yml`, `frontend/e2e/portals.spec.ts`,
   `frontend/playwright.config.ts`, `scripts/init_browser_test_db.py`, and
-  `scripts/native_multimodal_workflow.py`. Added
-  `scripts/download_grid3_ranges.py` to resume the authorized GRID3 transfer.
+  `scripts/native_multimodal_workflow.py`,
+  `scripts/download_grid3_ranges.py`, `scripts/import_grid3_facilities.py`,
+  and `docs/facility_data.md`.
 - Modified `.gitignore`, frontend `package.json`/lock and SSE UI handling;
-  backend notification lifecycle/API, approved MedGemma adapter revision and
-  synthetic workflow tests; README, `AGENTS.md`, implementation plan, report
-  and progress.
-- The official GRID3 file is being downloaded under ignored `.tools/datasets/`;
-  no model artifacts were downloaded in Stage 10.
+  backend CORS settings, notification lifecycle/API, facility import service,
+  approved MedGemma adapter revision, and synthetic/unit/PostgreSQL tests;
+  `.env.example`, README, `AGENTS.md`, implementation plan, report and progress.
 
 ### Dependencies installed
 
@@ -636,9 +618,10 @@ workflows`).
 
 ### Tests passed or failed
 
-- Passed: 78 Python tests, 11 optional skips; Ruff; `uv lock --check`; frontend
-  production build; 4 Playwright tests; actual native multimodal model workflow;
-  Compose health, migrations and fixture seed.
+- Passed: 80 Python tests, 11 optional skips; Ruff; `uv lock --check`; frontend
+  production build; 6 Playwright tests against PostgreSQL and 6 against SQLite;
+  actual native multimodal model workflow; Compose health, migrations, fixture
+  seed, final 8 PostgreSQL integration tests and Alembic drift check.
 - Failed attempt: sandbox-denied Chrome process management and Docker socket
   access. Explicit local execution succeeded afterward; no product defect was
   indicated by the sandbox failure.
@@ -652,27 +635,34 @@ workflows`).
 
 - None during Stage 10. The actual multimodal workflow reused already verified,
   ignored Whisper, Qwen and MedGemma model caches.
+- Public GRID3 v3.0 facility data (not a model) was fetched into ignored
+  `.tools/datasets/`, checksum-verified and imported. It contains no patient data.
 
 ### Blockers
 
-- GRID3 transfer is progressing at about 10 KB/s. Source metadata verifies CC BY
-  for v3.0, but the assembled 31.9 MiB file is still incomplete and has not
-  completed schema validation or import. Re-run
-  `.venv/bin/python scripts/download_grid3_ranges.py` to reuse complete ranges
-  and resume the preserved file if the current session is interrupted.
-- No public deployment or production identity exists by design. Demo role
-  tokens are placeholders and are not suitable outside local synthetic use.
+- None for Stage 10. Production authentication, clinical validation, real-time
+  facility verification and any public deployment remain outside this research
+  prototype's approved scope.
 
 ### Final checkpoint state
 
-- Latest full suite: 78 passed, 11 skipped. Ruff, `uv lock --check`, frontend
-  build and all 4 Playwright desktop/mobile cases passed. Live PostgreSQL tests
+- Latest full suite: 80 passed, 11 skipped. Ruff, `uv lock --check`, frontend
+  build and all 6 Playwright desktop/mobile cases passed. Live PostgreSQL tests
   passed 8/8, Alembic drift check passed, Compose is healthy, migration and
   fixture seed succeeded. Local API health/status, Swagger and frontend returned
   successfully on loopback. Both app servers remain running for inspection.
 - Review found no credential-shaped strings in tracked project files. `.env`,
   model weights, caches, generated uploads, screenshots, Playwright reports and
-  the partial GRID3 download are excluded from Git.
-- GitHub Action references use current major releases; checkout, setup-uv and
-  setup-node use immutable commit pins. The macos-15 runner image lists Google
+  the GRID3 GeoPackage are excluded from Git.
+- GitHub Action references are explicit; checkout, setup-uv and setup-node use
+  immutable commit pins. The macos-15 runner image lists Google
   Chrome, so browser CI needs no Playwright browser download.
+- The workflow was configured but not dispatched to GitHub; the repository has
+  no remote and nothing was pushed. Its backend, build and SQLite browser paths
+  were run locally.
+- GRID3 v3.0 hash `db66a5536009c8fc39b30b25b80fd7b99e9f54d8baba40f9f29a005e839f81bd`;
+  41,778 source records, 35,773 imported, 6,004 missing-coordinate rows and one
+  duplicate identifier skipped. Re-running the importer left exactly 35,773
+  source records. All 35,773 remain non-simulated source records with unknown
+  availability/capabilities across 24 areas (23 states plus FCT). See
+  `docs/facility_data.md` for mapping, attribution and limitations.

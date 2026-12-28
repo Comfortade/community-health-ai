@@ -128,21 +128,24 @@ protocol trace and requires an override reason when changing an existing value.
 Facility matching uses source-labelled records and PostGIS radius search. The
 idempotent importer accepts a user-provided CSV plus explicit column mappings.
 [GRID3 Nigeria Health Facilities v3.0](https://data.humdata.org/dataset/a1e3e4bc-3699-4fe1-bd17-b38f4e7108d2)
-is a candidate open dataset; official HDX metadata labels it CC BY and
-describes 23 states plus FCT, excluding Lagos. Its
-31.9 MiB GeoPackage is being fetched from the official resource for schema review
-and a reproducible import. Until download and validation complete, the demo uses
-fictional, explicitly simulated facilities. The newer v4.0 listing is not
-treated as imported because its dataset page did not expose verifiable terms in
-this review. Facility capabilities and availability remain unknown unless
-source data reports them. OSRM routing refuses locations unless explicitly
-synthetic; automated tests use a mock router. Real patient coordinates are not
-sent to external routing.
+is licensed CC BY 4.0 and covers 23 states plus FCT, excluding Lagos. The
+checksum-verified GeoPackage is imported into the local facility directory; it
+has 41,778 source rows, of which 35,773 were imported and 6,005 skipped for
+missing coordinates or a duplicate ID. Source data is non-exhaustive and
+non-validated. Import does not set live availability or service capability.
+Fictional Lagos facilities remain for the synthetic demonstration. The newer
+v4.0 listing is not imported because its reviewed dataset metadata did not
+provide verifiable terms. See [facility data provenance](docs/facility_data.md).
+OSRM routing refuses locations unless explicitly synthetic; automated tests use
+a mock router. Real patient coordinates are not sent to external routing.
 
 To resume or start the official v3.0 download, run
 `.venv/bin/python scripts/download_grid3_ranges.py`. It preserves the existing
 partial file, requests verified byte ranges from the HDX resource in parallel,
-and keeps both completed data and temporary ranges below ignored `.tools/`.
+and keeps both completed data and temporary ranges below ignored `.tools/`. To
+import into the local database after migrations, run
+`.venv/bin/python scripts/import_grid3_facilities.py` with the configured
+`DATABASE_URL` and `PYTHONPATH=backend`.
 
 ## Stage 8: simulated referral and notifications
 
@@ -160,9 +163,10 @@ create/read/accept/decline/cancel, patient journey updates, clinician review,
 facility referral inbox, professional case detail, and scoped notification
 list/SSE endpoints. Referral and journey state are separate. All notification
 records are simulated. A clinician-confirmed `immediate` or `urgent` case can
-produce alerts only to nearby fictional facilities after case-detail and
-synthetic-location consent. The alert tells recipients that it is a simulation
-and patients should not wait for digital acceptance.
+produce locally persisted simulated alerts to matched facility records after
+case-detail and synthetic-location consent. These alerts are not sent to GRID3
+facilities or any external person. The alert tells recipients that it is a
+simulation and patients should not wait for digital acceptance.
 
 Use the patient token for patient intake and referral actions, the clinician
 review token for urgency confirmation, and a facility token only for that

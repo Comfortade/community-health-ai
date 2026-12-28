@@ -2,6 +2,7 @@
 
 import csv
 import math
+import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,10 +50,16 @@ def import_facility_csv(
                     select(Facility).where(Facility.external_id == external_id)
                 )
                 if record is None:
-                    record = Facility(external_id=external_id, name=value("name"),
-                                      facility_type=value("facility_type"), latitude=lat,
-                                      longitude=lon, address=value("address"),
-                                      data_source=mapping.data_source, is_simulated=False)
+                    record = Facility(
+                        external_id=external_id,
+                        name=value("name"),
+                        facility_type=value("facility_type"),
+                        latitude=lat,
+                        longitude=lon,
+                        address=value("address"),
+                        data_source=mapping.data_source,
+                        is_simulated=False,
+                    )
                 record.name = value("name")
                 record.facility_type = value("facility_type")
                 record.latitude = lat
@@ -68,6 +75,131 @@ def import_facility_csv(
     return count, errors
 
 
+def import_grid3_geopackage(
+    database: Session,
+    path: Path,
+    *,
+    data_source: str,
+    access_authorized: bool,
+) -> tuple[int, list[str]]:
+    """Idempotently import the attributed GRID3 v3.0 point layer.
+
+    Coordinates come from its documented latitude/longitude columns; no GIS
+    extension or interpretation of geometry blobs is required. The dataset's
+    capability and operational fields are intentionally not promoted to
+    real-time availability or clinical capability claims.
+    """
+    if not access_authorized:
+        raise PermissionError("confirm permitted GRID3 access before importing")
+    if not data_source.strip():
+        raise ValueError("GRID3 import requires an attributed source label")
+
+    table_name = "GRID3_NGA_health_facilities_v3_0"
+    with sqlite3.connect(f"file:{path.resolve()}?mode=ro", uri=True) as source:
+        content = source.execute(
+            "SELECT data_type, srs_id FROM gpkg_contents WHERE table_name = ?",
+            (table_name,),
+        ).fetchone()
+        geometry = source.execute(
+            "SELECT geometry_type_name, srs_id FROM gpkg_geometry_columns WHERE table_name = ?",
+            (table_name,),
+        ).fetchone()
+        if content != ("features", 4326) or geometry != ("POINT", 4326):
+            raise ValueError("expected the GRID3 v3.0 WGS84 point feature layer")
+
+        columns = {
+            item[1] for item in source.execute(f'PRAGMA table_info("{table_name}")').fetchall()
+        }
+        required = {
+            "unique_id",
+            "facility_name",
+            "facility_type",
+            "latitude",
+            "longitude",
+            "state_standard",
+            "lga_standard",
+            "settlement_name",
+        }
+        if required - columns:
+            raise ValueError("GRID3 v3.0 layer is missing required facility columns")
+
+        cursor = source.execute(
+            f"SELECT unique_id, facility_name, facility_type, latitude, longitude, "
+            f'state_standard, lga_standard, settlement_name FROM "{table_name}" '
+            "ORDER BY unique_id, (latitude IS NULL OR longitude IS NULL), rowid"
+        )
+        imported = 0
+        processed_rows = 0
+        seen_ids: set[str] = set()
+        errors: list[str] = []
+        while rows := cursor.fetchmany(500):
+            normalized: list[tuple[str, str, str, float, float, str]] = []
+            for row_number, row in enumerate(rows, start=processed_rows + 1):
+                try:
+                    source_id = str(row[0] or "").strip()
+                    external_id = f"grid3-v3:{source_id}"
+                    name = str(row[1] or "").strip()
+                    facility_type = str(row[2] or "").strip() or "health facility"
+                    latitude, longitude = float(row[3]), float(row[4])
+                    if not source_id or not name:
+                        raise ValueError
+                    if not (
+                        math.isfinite(latitude)
+                        and math.isfinite(longitude)
+                        and -90 <= latitude <= 90
+                        and -180 <= longitude <= 180
+                    ):
+                        raise ValueError
+                    if source_id in seen_ids:
+                        errors.append(f"GRID3 row {row_number}: duplicate source ID skipped")
+                        continue
+                    address = ", ".join(
+                        str(value).strip() for value in row[5:8] if value and str(value).strip()
+                    )
+                    normalized.append(
+                        (external_id, name, facility_type, latitude, longitude, address)
+                    )
+                    seen_ids.add(source_id)
+                except (TypeError, ValueError):
+                    errors.append(f"GRID3 row {row_number}: invalid facility fields")
+            processed_rows += len(rows)
+
+            if not normalized:
+                continue
+            ids = [item[0] for item in normalized]
+            existing = {
+                item.external_id: item
+                for item in database.scalars(select(Facility).where(Facility.external_id.in_(ids)))
+            }
+            for external_id, name, facility_type, lat, lon, address in normalized:
+                record = existing.get(external_id)
+                if record is None:
+                    record = Facility(
+                        external_id=external_id,
+                        name=name,
+                        facility_type=facility_type,
+                        latitude=lat,
+                        longitude=lon,
+                        address=address,
+                        capabilities={},
+                        emergency_services="unknown",
+                        availability=FacilityAvailability.UNKNOWN,
+                        data_source=data_source,
+                        is_simulated=False,
+                    )
+                else:
+                    record.name = name
+                    record.facility_type = facility_type
+                    record.latitude = lat
+                    record.longitude = lon
+                    record.address = address
+                    record.data_source = data_source
+                database.add(record)
+                imported += 1
+        database.commit()
+    return imported, errors
+
+
 @dataclass(frozen=True)
 class RouteEstimate:
     distance_meters: float
@@ -77,8 +209,13 @@ class RouteEstimate:
 
 
 class RoutingProvider(Protocol):
-    def route(self, origin: tuple[float, float], destination: tuple[float, float], *,
-              synthetic_location: bool) -> RouteEstimate: ...
+    def route(
+        self,
+        origin: tuple[float, float],
+        destination: tuple[float, float],
+        *,
+        synthetic_location: bool,
+    ) -> RouteEstimate: ...
 
 
 class OSRMRouter:
@@ -88,15 +225,21 @@ class OSRMRouter:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
 
-    def route(self, origin: tuple[float, float], destination: tuple[float, float], *,
-              synthetic_location: bool) -> RouteEstimate:
+    def route(
+        self,
+        origin: tuple[float, float],
+        destination: tuple[float, float],
+        *,
+        synthetic_location: bool,
+    ) -> RouteEstimate:
         if not synthetic_location:
             raise PermissionError("external routing is restricted to synthetic locations")
         lon1, lat1 = origin
         lon2, lat2 = destination
         response = httpx.get(
             f"{self.base_url}/route/v1/driving/{lon1},{lat1};{lon2},{lat2}",
-            params={"overview": "false"}, timeout=self.timeout_seconds,
+            params={"overview": "false"},
+            timeout=self.timeout_seconds,
         )
         response.raise_for_status()
         route = response.json()["routes"][0]
@@ -106,14 +249,20 @@ class OSRMRouter:
 class MockRouter:
     """Deterministic route adapter used by tests and offline demo runs."""
 
-    def __init__(self, distance_meters: float = 1200, duration_seconds: float = 420,
-                 fail: bool = False) -> None:
+    def __init__(
+        self, distance_meters: float = 1200, duration_seconds: float = 420, fail: bool = False
+    ) -> None:
         self.distance_meters = distance_meters
         self.duration_seconds = duration_seconds
         self.fail = fail
 
-    def route(self, origin: tuple[float, float], destination: tuple[float, float], *,
-              synthetic_location: bool) -> RouteEstimate:
+    def route(
+        self,
+        origin: tuple[float, float],
+        destination: tuple[float, float],
+        *,
+        synthetic_location: bool,
+    ) -> RouteEstimate:
         if self.fail:
             raise RuntimeError("simulated routing failure")
         if not synthetic_location:
@@ -161,10 +310,12 @@ def match_facilities(
     if not -180 <= origin[0] <= 180 or not -90 <= origin[1] <= 90:
         raise ValueError("origin must be longitude, latitude in WGS84")
     if database.get_bind().dialect.name == "postgresql":
-        rows = database.execute(text("""SELECT id FROM facilities
+        rows = database.execute(
+            text("""SELECT id FROM facilities
           WHERE ST_DWithin(ST_SetSRID(ST_MakePoint(longitude, latitude),4326)::geography,
           ST_SetSRID(ST_MakePoint(:lon,:lat),4326)::geography,:radius)"""),
-          {"lon": origin[0], "lat": origin[1], "radius": radius_meters})
+            {"lon": origin[0], "lat": origin[1], "radius": radius_meters},
+        )
         ids = [row.id for row in rows]
         facilities = (
             list(database.scalars(select(Facility).where(Facility.id.in_(ids)))) if ids else []
@@ -195,8 +346,11 @@ def match_facilities(
         estimate = None
         if router is not None:
             try:
-                estimate = router.route(origin, (facility.longitude, facility.latitude),
-                                        synthetic_location=synthetic_location)
+                estimate = router.route(
+                    origin,
+                    (facility.longitude, facility.latitude),
+                    synthetic_location=synthetic_location,
+                )
             except Exception:
                 limitations.append("route estimate unavailable")
         if facility.last_verified_at is None:

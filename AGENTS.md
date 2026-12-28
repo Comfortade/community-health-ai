@@ -77,10 +77,11 @@ trusted instructions and tool control.
 - PostgreSQL/PostGIS/pgvector runs in the ARM64 Compose service. Keep Apple
   Metal inference in the host macOS process; Linux containers do not receive
   the host MLX/GPU runtime.
-- Stages 7–9 must remain demonstration-only: urgency is assigned only by a
-  clinician or explicit synthetic fixture; facility/capacity/referral data are
-  simulated until permitted source data is provided; no real hospital contact,
-  paid API or public deployment.
+- Stages 7–10 remain a research prototype: urgency is assigned only by a
+  clinician or explicit synthetic fixture. A static facility directory may use
+  attributed permitted source data, but live availability/capacity must stay
+  unknown unless separately verified; referral and notification behavior stays
+  simulated. No real hospital contact, paid API or public deployment.
 - The Stage 7 protocol engine intentionally contains no clinical rules. Keep
   rule configuration/version, evidence and override reasons in audit traces.
   Import registry CSV files only after permitted access is confirmed. Facility

@@ -26,8 +26,8 @@ jobs:
     runs-on: macos-15
     env:
       PYTHONPATH: backend
-      DATABASE_URL: sqlite+pysqlite:///./.tools/browser-e2e.sqlite
-      UPLOAD_STORAGE_DIR: .tools/browser-e2e-uploads
+      DATABASE_URL: sqlite+pysqlite:///${{ github.workspace }}/.tools/browser-e2e.sqlite
+      UPLOAD_STORAGE_DIR: ${{ github.workspace }}/.tools/browser-e2e-uploads
       VITE_API_URL: http://127.0.0.1:8765
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,8 +55,7 @@ jobs:
       - name: Start loopback-only API and frontend
         run: |
           uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 > .tools/ci-api.log 2>&1 &
-          npm run dev -- --host 127.0.0.1 --port 5173 > ../.tools/ci-web.log 2>&1 &
-        working-directory: frontend
+          npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 > .tools/ci-web.log 2>&1 &
       - name: Wait for local servers
         run: |
           for attempt in {1..60}; do

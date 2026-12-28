@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-const api = "http://127.0.0.1:8765";
+const api = process.env.CHAI_TEST_API_URL ?? "http://127.0.0.1:8765";
 const screenshotDir = "./test-results/screenshots";
 
 async function signIn(page: Page, role: "patient" | "clinician" | "facility") {
@@ -154,4 +154,20 @@ test("patient intake reports failed backend requests accessibly", async ({ page 
   await page.route(`${api}/api/v1/patients`, (route) => route.abort());
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page.getByRole("alert")).toContainText("Failed to fetch");
+});
+
+test("patient intake exposes its pending submission state", async ({ page }) => {
+  await signIn(page, "patient");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel("How are you feeling, and what happened?").fill(
+    "Synthetic loading-state wrist report.",
+  );
+  await page.route(`${api}/api/v1/patients`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  const save = page.getByRole("button", { name: "Save and continue" });
+  await save.click();
+  await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  await expect(page.getByText("Saving your patient-reported text and checking which details you chose to provide.")).toBeVisible();
 });
