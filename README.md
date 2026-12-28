@@ -81,6 +81,17 @@ The portable suite uses in-memory SQLite. A separate PostgreSQL integration chec
 compiles schema DDL and optionally checks a live service when `TEST_DATABASE_URL`
 is set. It does not create or alter database tables.
 
+Local model smoke tests are opt-in and require the MLX extra plus Metal access.
+For the cached MedGemma conversion:
+
+```sh
+CHAI_MEDGEMMA_MLX_PATH=.tools/hf-cache/models--mlx-community--medgemma-1.5-4b-it-4bit/snapshots/762746b7a72b0b68dd8fa3f9aea5dc3980674d23 \
+  .venv/bin/python -m pytest -m local_model tests/test_local_model_smoke.py -k medgemma
+```
+
+This optional check uses a generated synthetic image. It is not part of default
+tests or a clinical evaluation.
+
 ## Multimodal and workflow services
 
 The provider layer defines validated speech, language, vision and embedding
@@ -89,8 +100,10 @@ local MLX adapters for the approved model IDs. Model files live only in the
 ignored `.tools/hf-cache`; adapters require local paths and do not download files
 implicitly. See [docs/models.md](docs/models.md) for pinned revisions, licenses,
 artifact checks and cache locations. This execution environment did not expose a
-Metal device, so real local inference has not been verified. MedGemma remains
-gated and is not downloaded.
+Metal device, so real local inference has not been verified. After the user
+completed the gated terms, the pinned 4-bit MLX MedGemma conversion was downloaded
+to the ignored project cache and verified; its original BF16 shards were not
+downloaded.
 
 Structured evidence fusion preserves source observations, provenance and
 limitations, flags duplicates and conflicts, and distinguishes unknown,

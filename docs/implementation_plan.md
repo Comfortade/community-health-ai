@@ -139,3 +139,23 @@ states remain distinct; failed/invalid input is routed to clarification or revie
 resumable and bounded; required endpoints work; mock/default tests pass offline;
 no autonomous clinical urgency or real dispatch/notifications are implemented;
 documentation accurately distinguishes implemented, simulated and blocked work.
+
+## Approved model follow-through after Stage 5
+
+- [x] M6.1 Check Hugging Face authentication state without exposing identity or
+  credentials; let the user complete official browser authentication personally.
+- [x] M6.2 Verify access to the original MedGemma config and both weight shards
+  at an immutable revision using dry runs only.
+- [x] M6.3 Download the compatible MLX 4-bit conversion at an immutable revision
+  into ignored `.tools/hf-cache`; verify all files and record the weight digest.
+- [x] M6.4 Add an opt-in synthetic-image MedGemma smoke test alongside Qwen’s
+  opt-in local test; keep both out of default model-free CI.
+- [x] M6.5 Run the full suite and Ruff; run model smoke tests only if this session
+  has Metal access. Record inference as unverified otherwise.
+- [ ] M6.6 Update model/progress/report docs and create a local checkpoint. Do not
+  stage credentials, caches or model weights.
+
+**Acceptance:** authenticated access and pinned artifact provenance are recorded;
+no credential is logged or committed; the 4-bit conversion is verified; default
+tests need no network or model files; real inference is claimed only after a
+successful Metal-enabled smoke test.

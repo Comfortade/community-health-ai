@@ -42,10 +42,11 @@ Any future urgency support must be reviewed by a qualified healthcare profession
 MLX runtimes are in the optional `inference-mlx` extra. Runtime imports and model
 loading are lazy. English Whisper Small, African Voices Naija Small and
 Qwen3.5-2B source weights are in the ignored project cache at pinned revisions.
-MedGemma is gated, and neither its source nor its public quantized
-conversion may be downloaded until the user accepts the original terms in their
-own account. This execution session exposes no Metal device, so real inference
-has not been verified. Model outputs are evidence for review, not diagnoses.
+After the user completed gated-term acceptance, the pinned 4-bit MLX conversion
+of MedGemma was downloaded and verified; the original 8.6 GB BF16 weights were
+not downloaded. This execution session exposes no Metal device, so real
+inference has not been verified. Model outputs are evidence for review, not
+diagnoses.
 
 ## Service boundaries
 
@@ -121,8 +122,9 @@ and regulatory requirements. This repository does not yet implement those contro
 2. **Synthetic intake and persistence:** complete; local file storage and portable
    SQLite tests are available, with PostgreSQL as the application target.
 3. **Model adapters and structured evidence:** adapter contracts, mocks, MLX paths
-   and source model cache are implemented; actual Metal inference verification
-   remains pending. MedGemma remains gated.
+   and source model cache are implemented. The user authorized gated MedGemma
+   access and the pinned 4-bit conversion is cached; actual Metal inference
+   verification remains pending.
 4. **Late evidence fusion:** complete with synthetic tests for modality combinations,
    provenance, missing evidence and conflicts.
 5. **Retrieval and workflow:** complete for keyword retrieval, optional vector

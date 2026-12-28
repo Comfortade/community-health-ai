@@ -63,21 +63,27 @@ severity claims.
 sizes, licenses, cache locations and checksums are recorded in `docs/models.md`.
 Whisper Small and African Voices Naija Small are downloaded and Hub-verified in
 the ignored project cache, and the Qwen3.5-2B shard is pinned and Hub-verified
-there. MedGemma weights were not accessed because the original model is gated. MLX optional
+there. After the user personally completed Hugging Face authentication and
+gated-term acceptance, authenticated dry runs verified the original MedGemma
+config and both BF16 shards without downloading them. The pinned 4-bit MLX
+conversion was downloaded and Hub-verified in the ignored cache. MLX optional
 dependencies are separate from core dependencies; installing the extra added
 MLX 0.33.0, MLX-LM 0.32.2, MLX-VLM 0.8.6 and MLX-Whisper 0.4.3, plus transitive
 Transformers/PyTorch packages, to the project `.venv` only.
 
 **Verification:** 14 focused provider, manager and adapter tests passed; Ruff
-passed. The current tool session could not access a Metal device, so no real model
+passed. The authenticated original MedGemma revision was dry-run checked, and the
+3.4 GB MLX 4-bit conversion was downloaded and Hub-verified across 14 files.
+The current tool session could not access a Metal device, so no real model
 inference is claimed. The API remains usable with mocks and without model files.
 
-**Limitations:** model downloads are source checkpoints, not validated MLX
-conversions. Whisper conversion and all local inference need a Metal-enabled Mac
-smoke check. `ffmpeg` is absent; WAV is the supported initial smoke-test format.
-The 16 GB M5 requires sequential loading and modest context limits. Do not accept
-MedGemma terms or download its upstream or converted weights without the user’s
-own acceptance.
+**Limitations:** English/Pidgin Whisper source downloads are not yet converted to
+MLX format. MedGemma has a downloaded 4-bit conversion, but all local inference
+needs a Metal-enabled Mac smoke check. `ffmpeg` is absent; WAV is the supported
+initial smoke-test format.
+The 16 GB M5 requires sequential loading and modest context limits. The original
+MedGemma BF16 weights remain uncached; the user accepted the gated terms before
+the compatible conversion was downloaded.
 
 ## Stage 4 — Structured late multimodal fusion
 
@@ -120,7 +126,23 @@ Synthetic data only. Local model inference is not verified in this session.
 
 ## Current stage verification summary
 
-The full suite reported 62 passed and 2 skipped: one live PostgreSQL check needs
-`TEST_DATABASE_URL`, and the optional local model smoke test needs
-`CHAI_QWEN_MLX_PATH` and compatible hardware. Ruff and `uv lock --check` passed. See
+The full suite reports 62 passed, 3 skipped. Ruff and `uv lock --check` passed.
+The PostgreSQL and model smoke tests remain opt-in; local inference needs
+configured model paths and compatible hardware. See
 [`docs/progress.md`](progress.md) for the exact checkpoint and next action.
+
+## Approved model follow-through after Stage 5
+
+The user completed Hugging Face browser authentication and gated MedGemma terms
+personally. The official CLI stored its token outside the project; no credential
+was entered in chat or committed. Authenticated dry runs verified the pinned
+original MedGemma config and both BF16 shards (5.0 GB and 3.6 GB) without
+downloading those shards. The compatible MLX 4-bit conversion at revision
+`762746b7a72b0b68dd8fa3f9aea5dc3980674d23` was downloaded and verified across
+14 files. Its weight SHA-256 is
+`e43ccfa9407e7b940b62d8b30b5e7378a7095a674f1b757cbd2746f8cb80d0cd`.
+
+Added an opt-in synthetic-image MedGemma adapter smoke test. The full default
+suite passes with that and the Qwen smoke test skipped. MLX reports no Metal
+device in this session, so model inference remains unverified. The downloaded
+weights and HF cache remain ignored and untracked.

@@ -1,6 +1,6 @@
 # Development progress and recovery checkpoint
 
-Updated: 2026-12-27
+Updated: 2026-12-28
 
 ## Completed tasks
 
@@ -60,7 +60,9 @@ Updated: 2026-12-27
 
 ## Currently active task
 
-- None within the completed Stages 1–5 scope.
+- Approved model continuation: finish documentation and create the verified
+  local checkpoint. The MedGemma model is cached; Metal inference remains
+  unavailable in this session.
 
 ## Pending tasks
 
@@ -68,7 +70,7 @@ Updated: 2026-12-27
   artifact sizes and runtime options reviewed; details and source links are in
   `docs/models.md`. Whisper Small and African Voices use MLX Whisper, Qwen3.5-2B
   uses MLX-LM with optional local 4-bit conversion, and MedGemma uses MLX-VLM
-  only after user-side acceptance of its gated terms. The African Voices HEAD
+  after the user’s gated-term acceptance. The African Voices HEAD
   observed is `8d67396`; Whisper and Qwen revisions are pinned in the model
   review. English Whisper is downloaded and verified. `ffmpeg` is not installed
   on PATH; WAV input remains suitable during initial inference checks.
@@ -103,7 +105,7 @@ Updated: 2026-12-27
   imports and model loading are lazy, and adapters require local paths to avoid
   implicit Hub downloads. Four adapter tests and Ruff passed (14 focused total).
 - Stage 3 S3.8–S3.10 completed and committed as `e59e5fe`
-  (`feat: add provider-independent local inference adapters`). All three ungated
+  (`feat: add provider-independent local inference adapters`). The three public
   source checkpoints are pinned, cached and verified. The full suite passed (62,
   with two expected skips), Ruff and lock checks passed, and the local synthetic
   API flow passed. No real Metal inference is claimed.
@@ -120,10 +122,9 @@ Updated: 2026-12-27
   Hub cache verification checked 9 files, with four unrelated repository files
   omitted. Its safetensors SHA-256 is
   `aa33250c4fc64891ddfaba3a314fd9542ea371843c387178b425fbcc5ed680b1`.
-  MedGemma remains gated. S3.9 has mock-based tests
-  and an opt-in, separately marked Qwen MLX smoke test (skips unless
-  `CHAI_QWEN_MLX_PATH` points to a local converted checkpoint). S3.10 (Metal smoke
-  check where hardware permits, complete checks and Stage 3 commit) remains pending.
+  User-approved MedGemma conversion is now cached in the post-Stage 5 continuation.
+  S3.9 has mock-based tests and opt-in, separately marked Qwen/MedGemma MLX smoke
+  tests. Both skip unless their local converted checkpoint paths are configured.
 - Stage 4 S4.1–S4.6 completed: added modality-independent evidence observations
   with source IDs, source spans, model/revision, limitations and verification
   state; deterministic late fusion normalizes aliases while retaining every raw
@@ -177,6 +178,18 @@ Updated: 2026-12-27
   (`feat: add resumable retrieval and review workflows`). This stage added hybrid
   retrieval, pgvector preparation, LangGraph
   workflow/resumption, endpoints, tests and final report.
+- Post-Stage 5 authorization: the user completed Hugging Face browser device
+  authentication personally. The CLI saved its token in the standard private
+  Hugging Face cache; no token value was entered in chat or added to project
+  files/Git. An authenticated dry run accessed MedGemma `config.json` and both
+  original safetensors shards (5.0 GB and 3.6 GB). The user acknowledged the
+  original model license in their account.
+- Compatible MLX conversion `mlx-community/medgemma-1.5-4b-it-4bit` is pinned at
+  `762746b7a72b0b68dd8fa3f9aea5dc3980674d23`. Dry run listed a 3.4 GB
+  safetensors artifact plus tokenizer/processor files. The transfer first
+  stalled at 145 KB; after preserving the partial cache and retrying through
+  standard HTTP (`HF_HUB_DISABLE_XET=1`, one worker), it completed. `hf cache
+  verify` checked all 14 files.
 
 ## Files created or modified
 
@@ -229,15 +242,22 @@ Updated: 2026-12-27
   safetensors plus eight needed metadata/index files, Hub-verified; local weight
   SHA-256 `aa33250c4fc64891ddfaba3a314fd9542ea371843c387178b425fbcc5ed680b1`.
   All cache files are under ignored `.tools/hf-cache`; no weights are tracked.
-- MedGemma: not downloaded; gated terms remain unaccepted.
+- MedGemma MLX 4-bit revision `762746b7a72b0b68dd8fa3f9aea5dc3980674d23`:
+  `hf cache verify` checked all 14
+  files. The 3.4 GB safetensors SHA-256 is
+  `e43ccfa9407e7b940b62d8b30b5e7378a7095a674f1b757cbd2746f8cb80d0cd`.
+- Hugging Face authentication was performed personally via the official browser
+  device flow. The CLI token is stored outside the project; it was never entered
+  in chat, logged to a file, or staged in Git.
+- The original MedGemma BF16 shards were not downloaded. Authenticated dry-run
+  access was verified at source revision `91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b`.
 
 ## Stage 3 model and resource notes
 
 - Device/runtime reviewed: Apple Silicon ARM64 M5, 16 GB unified memory;
   CPython 3.11.18; 125 GiB free on the project volume at review time.
-- Three model repositories are public and ungated. MedGemma and its 4-bit MLX
-  conversion inherit Health AI Developer Foundations gated terms; do not accept
-  those terms or download either repository without the user’s own acceptance.
+- Three model repositories are public and ungated. The user personally completed
+  the Health AI Developer Foundations acceptance required for MedGemma access.
 - Expected raw artifacts: each Whisper checkpoint about 967 MB; Qwen3.5-2B
   repository about 4.57 GB; MedGemma source about 8.6 GB or gated 4-bit MLX
   conversion about 3.4 GB. These are file sizes, not peak runtime memory.
@@ -264,13 +284,16 @@ Updated: 2026-12-27
 - Full suite after Stages 3–5 implementation: 62 passed, 2 skipped. Ruff and
   `uv lock --check` passed. The optional local model test is expected to skip
   unless a converted Qwen checkpoint is explicitly provided.
+- After adding the opt-in MedGemma smoke test, the default suite reported 62
+  passed, 3 skipped (PostgreSQL, Qwen local model, MedGemma local model). Ruff
+  and `uv lock --check` passed. MLX import failed because no Metal device is
+  exposed in this headless/sandboxed execution, so real inference is unverified.
 
 ## Blockers
 
 - None for Stage 1 or recovery documentation.
-- MedGemma weights remain blocked until the user reviews and accepts the Health
-  AI Developer Foundations terms in their own account. Continue all work using
-  the deterministic mock vision adapter until then.
+- MedGemma real inference is unverified because this session has no Metal device;
+  use its mock adapter in default tests and do not claim real inference.
 - The project environment does not currently have `ffmpeg` on PATH. Do not add
   system-wide software; use WAV for initial tests and evaluate a project-local
   decoder dependency for MP3/FLAC/OGG before enabling those formats for ASR.
@@ -280,8 +303,8 @@ Updated: 2026-12-27
 
 ## Exact next action
 
-The requested Stages 1–5 work is complete and checkpointed. Preserve `.tools/`
-model/dependency caches and the documented limitations when resuming. Never fetch
-MedGemma until the user accepts its terms themselves. Real model inference still
-needs verification in a session with Metal access; PostgreSQL checkpointer
-durability needs a PostgreSQL service before it can be claimed.
+Inspect the M6 docs/test diff and create the local checkpoint. The API server
+remains running on `127.0.0.1:8765` for Swagger inspection. Preserve all `.tools/`
+caches. Do not claim model inference: this session has no Metal. PostgreSQL
+checkpointer durability still needs a PostgreSQL service before it can be
+claimed.
