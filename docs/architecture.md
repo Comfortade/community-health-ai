@@ -44,9 +44,9 @@ loading are lazy. English Whisper Small, African Voices Naija Small and
 Qwen3.5-2B source weights are in the ignored project cache at pinned revisions.
 After the user completed gated-term acceptance, the pinned 4-bit MLX conversion
 of MedGemma was downloaded and verified; the original 8.6 GB BF16 weights were
-not downloaded. This execution session exposes no Metal device, so real
-inference has not been verified. Model outputs are evidence for review, not
-diagnoses.
+not downloaded. All four approved models passed synthetic native inference
+smoke checks on the Apple M5 outside the managed sandbox; the sandbox itself
+exposes no Metal device. Model outputs are evidence for review, not diagnoses.
 
 ## Service boundaries
 

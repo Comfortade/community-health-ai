@@ -74,16 +74,15 @@ Transformers/PyTorch packages, to the project `.venv` only.
 **Verification:** 14 focused provider, manager and adapter tests passed; Ruff
 passed. The authenticated original MedGemma revision was dry-run checked, and the
 3.4 GB MLX 4-bit conversion was downloaded and Hub-verified across 14 files.
-The current tool session could not access a Metal device, so no real model
-inference is claimed. The API remains usable with mocks and without model files.
+Native inference was subsequently verified on the M5 outside the sandbox after
+confirming the host reports Metal support. The sandbox itself cannot access a
+Metal device. All four final model checks passed with synthetic inputs; metrics
+and conversion details are in the native inference section below.
 
-**Limitations:** English/Pidgin Whisper source downloads are not yet converted to
-MLX format. MedGemma has a downloaded 4-bit conversion, but all local inference
-needs a Metal-enabled Mac smoke check. `ffmpeg` is absent; WAV is the supported
-initial smoke-test format.
-The 16 GB M5 requires sequential loading and modest context limits. The original
-MedGemma BF16 weights remain uncached; the user accepted the gated terms before
-the compatible conversion was downloaded.
+**Limitations:** Whisper WAV inputs are read and resampled in-process; MP3/FLAC/
+Ogg still need `ffmpeg`, which is absent and was not installed. The 16 GB M5
+requires sequential loading and modest context limits. Original MedGemma BF16
+weights remain uncached; the approved MLX 4-bit conversion was used.
 
 ## Stage 4 — Structured late multimodal fusion
 
@@ -122,14 +121,68 @@ checkpointing.
 **Safety and limitations:** urgency always remains `unassessed`; outputs require
 professional review. No autonomous clinical triage, real dispatch, hospital
 notification, real referral, frontend, facility data or SSE is implemented.
-Synthetic data only. Local model inference is not verified in this session.
+Synthetic data only. Local inference is verified for the four models below.
 
 ## Current stage verification summary
 
-The full suite reports 62 passed, 3 skipped. Ruff and `uv lock --check` passed.
-The PostgreSQL and model smoke tests remain opt-in; local inference needs
-configured model paths and compatible hardware. See
+The default full suite reports 62 passed, 5 skipped (PostgreSQL plus four
+opt-in native model checks). Ruff and `uv lock --check` passed. See
 [`docs/progress.md`](progress.md) for the exact checkpoint and next action.
+
+## Native Apple Silicon inference verification
+
+The Mac is ARM64 Apple M5 with a 10-core GPU. `system_profiler` reports
+`Metal: Supported`; MLX inside the managed sandbox reports no available Metal
+device. Running the smoke tests outside the sandbox resolved that access limit.
+No system software or model was installed/downloaded for this verification.
+Whisper checkpoints were converted from their already cached, pinned source
+weights using the official MLX Whisper converter at commit
+`796f5b53cab69a3d48a44233ce21aae889e94a08`; converted files remain ignored under
+`.tools/native-mlx/`. Tests ran serially, one model per fresh process. Audio was
+created with macOS speech synthesis and converted to WAV; the image was a
+generated blue rectangle on gray. All inputs were synthetic and non-identifiable.
+
+| Model | Result | Inference latency | Process peak RSS | Structured output / unload |
+|---|---:|---:|---:|---|
+| Whisper Small (`openai/whisper-small`) | Passed | 1.52 s | 794,361,856 bytes (758 MiB) | Non-empty transcript and timed segments; provider unloaded |
+| African Voices Naija Small | Passed | 1.17 s | 763,691,008 bytes (728 MiB) | Non-empty Pidgin transcript and timed segments; provider unloaded |
+| Qwen3.5-2B | Passed | 5.34 s | 1,485,553,664 bytes (1,417 MiB) | Pydantic facts retained exact source text and source spans; provider unloaded |
+| MedGemma 1.5 4B, approved MLX 4-bit conversion | Passed | 6.52 s | 1,777,844,224 bytes (1,695 MiB) | Pydantic visible observations/limitations validated; provider unloaded |
+
+Latency is the `ModelManager` call duration, including lazy model load where it
+occurs inside that operation. Process peak RSS is the OS process high-water mark
+in each isolated test process, not incremental model-only memory. The values are
+specific to this M5, installed package versions, synthetic inputs and short
+prompts; they are not throughput or clinical-quality benchmarks. An earlier
+native attempt exposed adapter issues: external-`ffmpeg` WAV dependence, Qwen
+chat formatting/sampling, and MedGemma image prompt/output formatting. Those were
+fixed before the final passing run. Default mocked tests remain separate and do
+not count as native model results.
+
+## Stage completion and remaining implementation
+
+Stages 2, 3, 4 and 5 are complete against their documented acceptance criteria;
+Stages 2, 4 and 5 are fully implemented and verified. Stage 3 now also has four
+successful native smoke checks. This does not mean the whole approved product
+architecture is implemented: the following work remains outside the completed
+Stage 2–5 scope or is an explicit deployment/data dependency:
+
+- Build the React/TypeScript mobile-responsive multilingual frontend.
+- Provision PostgreSQL/PostGIS and verify real migrations, pgvector operations,
+  and durable Postgres LangGraph checkpoint/resumption.
+- Select and ingest licensed authoritative healthcare guidance, configure a
+  production embedding model/vector dimension and verify retrieval quality.
+- Add facility data, OpenStreetMap/OSRM routing, simulated referral workflows,
+  professional review/notification simulation, and REST/SSE coordination.
+- Add Docker Compose and GitHub Actions, plus production authentication,
+  authorization, retention and operational controls.
+- Test real audio formats beyond WAV without installing system FFmpeg.
+- Evaluate model quality, quantization, multilingual accuracy and workflow
+  behavior with an approved, professionally reviewed validation protocol; the
+  current synthetic smoke tests establish loading and interface behavior only.
+
+Urgency remains unassessed; there is no autonomous clinical triage, emergency
+dispatch or real hospital notification.
 
 ## Approved model follow-through after Stage 5
 
@@ -142,7 +195,8 @@ downloading those shards. The compatible MLX 4-bit conversion at revision
 14 files. Its weight SHA-256 is
 `e43ccfa9407e7b940b62d8b30b5e7378a7095a674f1b757cbd2746f8cb80d0cd`.
 
-Added an opt-in synthetic-image MedGemma adapter smoke test. The full default
-suite passes with that and the Qwen smoke test skipped. MLX reports no Metal
-device in this session, so model inference remains unverified. The downloaded
-weights and HF cache remain ignored and untracked.
+Added individually selectable opt-in smoke tests for all four native model
+paths. Final native verification passed on the M5 outside the sandbox, with
+metrics above. Default tests remain model-free and skip all four native checks.
+The downloaded weights, converted weights, converter source and HF cache remain
+ignored and untracked.

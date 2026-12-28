@@ -154,8 +154,15 @@ documentation accurately distinguishes implemented, simulated and blocked work.
   has Metal access. Record inference as unverified otherwise.
 - [x] M6.6 Update model/progress/report docs and create a local checkpoint. Do not
   stage credentials, caches or model weights.
+- [x] M6.7 Investigate Metal availability in the host and sandbox; obtain the
+  required outside-sandbox authorization for native smoke tests.
+- [x] M6.8 Verify all four approved models individually using synthetic inputs;
+  record latency, process peak RSS, structured output and unload behavior.
+- [x] M6.9 Keep native results distinct from mocked tests, update reports and
+  progress, rerun the default suite and static checks, and checkpoint locally.
 
 **Acceptance:** authenticated access and pinned artifact provenance are recorded;
 no credential is logged or committed; the 4-bit conversion is verified; default
-tests need no network or model files; real inference is claimed only after a
-successful Metal-enabled smoke test.
+tests need no network or model files; native inference claims require a
+successful Metal-enabled test. M6.7–M6.9 passed on the Apple M5 outside the
+sandbox with synthetic inputs for each of the four approved models.

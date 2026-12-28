@@ -12,7 +12,7 @@ were downloaded and no gated terms were accepted during this review.
 | English ASR | [`openai/whisper-small`](https://huggingface.co/openai/whisper-small/tree/973afd24965f72e36ca33b3055d56a652f456b4d), revision `973afd24965f72e36ca33b3055d56a652f456b4d` | Apache-2.0 metadata; public, ungated | Safetensors weights about 967 MB, plus tokenizer/config | `mlx-whisper` runs Whisper on Apple Silicon and can load a local MLX-converted checkpoint. Keep the checkpoint in HF cache and converted artifacts in ignored `.tools/` storage. The package documentation calls for ffmpeg; `ffmpeg` is not currently on PATH. Do not install it system-wide. WAV input can be used without adding a system tool; an optional project-local ffmpeg package can be evaluated for other formats. |
 | Nigerian Pidgin ASR | [`Africanvoice/african_voices_naija_small`](https://huggingface.co/Africanvoice/african_voices_naija_small/tree/8d67396f7e2ab94181eb8c63b62115b2246b8299), revision `8d67396f7e2ab94181eb8c63b62115b2246b8299` | Apache-2.0; public, ungated | Safetensors weights about 967 MB, plus tokenizer/config | Whisper Small fine-tune. Convert the exact approved checkpoint to MLX format with the same ASR runtime; do not replace it with a different Pidgin model. |
 | Language understanding | [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc), revision `15852e8c16360a2fea060d615a32b45270f8a8fc` | Apache-2.0; public, ungated | BF16 safetensors shard about 4.55 GB; full repository about 4.57 GB | `mlx-lm` supports Qwen3.5 and Apple Silicon. Use local 4-bit conversion for inference if quality and schema checks permit. Conversion needs temporary room for source and converted files and memory for loading the source; run this sequentially and unload other models. Keep context/output limits modest on 16 GB unified memory. |
-| Visual evidence | [`google/medgemma-1.5-4b-it`](https://huggingface.co/google/medgemma-1.5-4b-it/tree/91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b), source revision `91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b` | User reports acknowledging Health AI Developer Foundations terms. Authenticated access to config and both source shards was verified; original BF16 weights were not downloaded. | Original source is about 8.6 GB. The approved compatible MLX Community 4-bit conversion at `762746b7a72b0b68dd8fa3f9aea5dc3980674d23` is about 3.4 GB and is cached below. | MLX-VLM adapter targets the original MedGemma model ID and is pinned to the conversion revision. The 4-bit conversion is a format/quantization of the approved model, not a model-family substitution. Image-resolution activations and generation add memory use. Real inference still needs a Metal-enabled smoke check. |
+| Visual evidence | [`google/medgemma-1.5-4b-it`](https://huggingface.co/google/medgemma-1.5-4b-it/tree/91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b), source revision `91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b` | User reports acknowledging Health AI Developer Foundations terms. Authenticated access to config and both source shards was verified; original BF16 weights were not downloaded. | Original source is about 8.6 GB. The approved compatible MLX Community 4-bit conversion at `762746b7a72b0b68dd8fa3f9aea5dc3980674d23` is about 3.4 GB and is cached below. | MLX-VLM adapter targets the original MedGemma model ID and is pinned to the conversion revision. The 4-bit conversion is a format/quantization of the approved model, not a model-family substitution. Image-resolution activations and generation add memory use. Native smoke verification passed; results below. |
 
 Model artifact sizes are repository file sizes, not guaranteed peak memory. Actual
 runtime memory also includes the OS, tokenizer, image/audio buffers, context/KV
@@ -38,9 +38,9 @@ The model cache is under ignored `.tools/` and is intentionally not committed.
   `mlx-vlm` runtime dependencies. The observed MLX packages support Python 3.11
   and Apple Silicon. The optional extra is resolved and locked at MLX-LM 0.32.2,
   MLX-VLM 0.8.6 and MLX-Whisper 0.4.3 (MLX/MLX-Metal 0.33.0). Python 3.11
-  package resolution succeeded. A direct runtime import check in this execution
-  session failed because no Metal device is exposed to the process; actual model
-  inference must be verified in a macOS session with Metal access.
+  package resolution succeeded. The managed sandbox cannot access a Metal device,
+  while the host reports `Metal: Supported`; native smoke checks were therefore
+  run outside the sandbox and passed for all four models.
 - These current package releases bring extra dependencies, including
   Transformers and a 125 MB PyTorch wheel (on this Python 3.11 ARM64 target),
   even though the selected inference paths are MLX. They remain confined to the
@@ -67,6 +67,33 @@ The model cache is under ignored `.tools/` and is intentionally not committed.
   Voices is pinned to full revision `8d67396f7e2ab94181eb8c63b62115b2246b8299`.
   A gated model is not considered approved for download merely because a
   public quantized conversion exists.
+
+## Native inference results (2026-12-28)
+
+Each check ran in a fresh serial process outside the sandbox on the Apple M5,
+using only already cached approved checkpoints and synthetic inputs. Whisper
+audio was system-synthesized and stored as 16 kHz WAV. The image input was a
+synthetic abstract shape. The Whisper checkpoints were converted from their
+cached revisions with the official MLX Whisper converter pinned at commit
+`796f5b53cab69a3d48a44233ce21aae889e94a08`. Conversions are under ignored
+`.tools/native-mlx/`; no model was downloaded during inference verification.
+
+| Model | Result | Latency | Process peak RSS | Output and lifecycle |
+|---|---:|---:|---:|---|
+| `openai/whisper-small` | Pass | 1,524.6 ms | 794,361,856 bytes (758 MiB) | Transcript and timed segments; unloaded |
+| `Africanvoice/african_voices_naija_small` | Pass | 1,173.7 ms | 763,691,008 bytes (728 MiB) | Transcript and timed segments; unloaded |
+| `Qwen/Qwen3.5-2B` | Pass | 5,335.0 ms | 1,485,553,664 bytes (1,417 MiB) | Structured facts with exact source references; unloaded |
+| `google/medgemma-1.5-4b-it` via the pinned MLX 4-bit conversion | Pass | 6,515.6 ms | 1,777,844,224 bytes (1,695 MiB) | Structured visible observations/limitations; unloaded |
+
+Latency is measured around the manager call, including lazy loading when it
+happens within that call. Peak RSS is the process high-water mark, including the
+Python runtime and all test buffers; it is not incremental model allocation.
+These short synthetic checks verify load, output contracts and unload behavior,
+not clinical accuracy, language quality or production throughput. In the
+sandbox, importing MLX still fails with “No Metal device available”; the host
+GPU is available to an unsandboxed local process. WAV is handled in-process;
+MP3/FLAC/Ogg still require an external decoder such as FFmpeg, which was not
+installed.
 
 ## Sources
 

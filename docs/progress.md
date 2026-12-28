@@ -314,8 +314,107 @@ Updated: 2026-12-28
 
 ## Exact next action
 
-The approved model follow-through is complete. The API server remains running on
-`127.0.0.1:8765` for Swagger inspection. Preserve all `.tools/` caches. Do not
-claim model inference: this session has no Metal. A Metal-enabled local smoke
-test is the next model-validation action; PostgreSQL checkpointer durability
-still needs a PostgreSQL service before it can be claimed.
+The API server remains running on `127.0.0.1:8765` for Swagger inspection.
+Preserve all `.tools/` caches. The historical note above is superseded by the
+current checkpoint below. PostgreSQL checkpointer durability still needs a
+PostgreSQL service before it can be claimed.
+
+## Current checkpoint — native inference complete
+
+Updated: 2026-12-28 (authoritative checkpoint; supersedes earlier pending notes
+above that describe Metal inference as unverified).
+
+### Completed tasks
+
+- Confirmed the host is Apple Silicon ARM64 M5 with a 10-core GPU and the host
+  reports `Metal: Supported`. MLX import in the managed sandbox failed with “No
+  Metal device available”; approved outside-sandbox execution successfully used
+  Metal. No system software was installed.
+- Converted both cached pinned Whisper source checkpoints using the official
+  MLX Whisper converter at commit `796f5b53cab69a3d48a44233ce21aae889e94a08`.
+  Converted weights are ignored under `.tools/native-mlx/`. The pinned converter
+  source is stored under ignored `.tools/`; no model files were downloaded for
+  this verification.
+- Fixed WAV input to read/resample in-process without FFmpeg; fixed Qwen chat
+  formatting and deterministic sampler integration; fixed MedGemma image chat
+  formatting and the visual-only JSON prompt. Mock adapters stay importable
+  without Metal.
+- Ran each approved checkpoint in a fresh process outside the sandbox with
+  synthetic input. All four passed structured output checks and provider unload:
+
+  | Model | Latency | Peak process RSS | Result |
+  |---|---:|---:|---|
+  | Whisper Small | 1,524.6 ms | 794,361,856 bytes | Pass |
+  | African Voices Naija Small | 1,173.7 ms | 763,691,008 bytes | Pass |
+  | Qwen3.5-2B | 5,335.0 ms | 1,485,553,664 bytes | Pass |
+  | MedGemma 1.5 4B, approved 4-bit MLX conversion | 6,515.6 ms | 1,777,844,224 bytes | Pass |
+
+  Latency is manager call duration; process RSS is per-process OS high-water mark,
+  not incremental model allocation. These are smoke checks, not quality or
+  clinical validation. Synthetic speech was created on-device; MedGemma saw a
+  generated abstract blue rectangle on gray.
+- Default suite: 62 passed, 5 skipped (PostgreSQL plus four opt-in native model
+  checks). Ruff passed. `UV_CACHE_DIR=.tools/cache UV_PYTHON_INSTALL_DIR=.tools/python
+  .tools/uv/bin/uv lock --check` passed.
+- Updated `docs/implementation_report.md`, `docs/models.md` and this checkpoint.
+  `docs/implementation_plan.md` now records M6.7–M6.9 as complete.
+
+### Currently active task
+
+- None. Stages 2–5 and native model follow-through M6.1–M6.9 are complete.
+
+### Remaining tasks outside completed Stages 2–5
+
+- Implement the React/TypeScript responsive multilingual frontend.
+- Provision PostgreSQL/PostGIS and verify live migrations, pgvector retrieval and
+  durable Postgres LangGraph checkpoint/resumption.
+- Select licensed authoritative health content and a production embedding model
+  and vector dimension; ingest and evaluate retrieval sources.
+- Implement facility data/navigation with OpenStreetMap/OSRM, simulated referral
+  and professional notification coordination, and SSE as approved.
+- Add Docker Compose/GitHub Actions and deployment-grade authentication,
+  authorization and retention controls.
+- Validate quality and language performance under an approved professional
+  review protocol. Current synthetic native checks make no clinical-quality
+  claim. MP3/FLAC/Ogg ASR needs an approved decoder path; FFmpeg was not installed.
+
+### Files created or modified in this checkpoint
+
+- Modified: `backend/app/services/multimodal/adapters.py`,
+  `tests/test_local_model_smoke.py`, `docs/implementation_report.md`,
+  `docs/models.md`, `docs/implementation_plan.md`, `docs/progress.md`.
+- Created: `scripts/native_model_smoke.py`.
+- Local ignored artifacts: official converter source and both Whisper MLX
+  conversions in `.tools/`; all cached models remain under ignored `.tools/`.
+
+### Dependencies installed
+
+- No dependencies or system software were installed during native verification.
+- Previously approved project `.venv` remains unchanged: MLX 0.33.0,
+  MLX-LM 0.32.2, MLX-VLM 0.8.6, MLX-Whisper 0.4.3 and existing project deps.
+
+### Models downloaded
+
+- None during this checkpoint. Existing pinned Whisper, African Voices, Qwen and
+  MedGemma 4-bit cache artifacts were reused.
+
+### Tests and checks
+
+- Actual native inference: four model-specific smoke tests passed, each in its
+  own process; latency/RSS and unloads recorded above.
+- Mock/default suite: 62 passed, 5 skipped. The four local model tests remain
+  opt-in and separate from mocked tests.
+- Ruff: passed. uv lock check: passed. No live PostgreSQL service was available.
+
+### Blockers
+
+- None for approved Stages 2–5 or native M6.1–M6.9. External product completion
+  still depends on PostgreSQL/PostGIS, authoritative data, user-facing frontend
+  and other future work listed above.
+
+### Exact next action
+
+- No approved Stage 2–5 or native-model task remains. The verified local
+  checkpoint is the latest commit, `feat: verify native Apple Silicon model
+  inference`. Keep the existing Uvicorn session on `127.0.0.1:8765` running for
+  Swagger inspection. Continue only with the remaining product work listed above.

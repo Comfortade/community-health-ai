@@ -64,8 +64,14 @@ trusted instructions and tool control.
   access paid services or require external services. Use SQLite only for portable
   unit tests; mark PostgreSQL-specific integration tests separately.
 - Run tests and Ruff after each stage and repair failures before advancing. Verify
-  local API startup and required endpoints. Do not leave a development server
-  running after verification.
+  local API startup and required endpoints. Stop a development server after
+  verification unless the user explicitly asks to keep it running; the current
+  Swagger inspection session is intentionally left on `127.0.0.1:8765`.
+- Native model checks are opt-in and run one model per process through
+  `scripts/native_model_smoke.py`. Reuse `.tools/hf-cache` and
+  `.tools/native-mlx`; never download alternate models. Record actual native
+  outputs separately from mocked suite results and include latency/process peak
+  RSS, structured output validation and unload results.
 - Update `docs/progress.md` after every meaningful completed task. Update the
   implementation report and plan as implementation changes.
 - Make local Git commits at verified checkpoints. Never push without approval.

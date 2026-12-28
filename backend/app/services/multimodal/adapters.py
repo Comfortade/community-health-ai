@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+import wave
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -63,7 +64,10 @@ class LocalWhisperRecognizer:
         }
         if request.language == "en":
             kwargs["language"] = "English"
-        result = await asyncio.to_thread(transcribe_fn, str(audio_path), **kwargs)
+        audio_input: Any = str(audio_path)
+        if self._transcribe_fn is None and audio_path.suffix.casefold() == ".wav":
+            audio_input = await asyncio.to_thread(_read_wav_16khz_mono, audio_path)
+        result = await asyncio.to_thread(transcribe_fn, audio_input, **kwargs)
         transcript = str(result.get("text", "")).strip()
         if not transcript:
             raise ValueError("speech provider returned an empty transcript")
@@ -202,12 +206,35 @@ class LocalQwenLanguageProcessor:
 
     def _generate(self, prompt: str) -> str:
         generate_fn = self._generate_fn
+        sampler = None
         if generate_fn is None:
             from mlx_lm import generate
+            from mlx_lm.sample_utils import make_sampler
 
             generate_fn = generate
+            sampler = make_sampler(temp=0.0)
+        formatted_prompt = prompt
+        apply_template = getattr(self._tokenizer, "apply_chat_template", None)
+        if callable(apply_template):
+            underlying_tokenizer = getattr(self._tokenizer, "_tokenizer", self._tokenizer)
+            formatted_prompt = underlying_tokenizer.apply_chat_template(
+                [{"role": "user", "content": prompt}],
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+        generation_options: dict[str, Any] = {
+            "max_tokens": 350,
+            "verbose": False,
+        }
+        if sampler is not None:
+            generation_options["sampler"] = sampler
         return str(
-            generate_fn(self._model, self._tokenizer, prompt, max_tokens=600, verbose=False)
+            generate_fn(
+                self._model,
+                self._tokenizer,
+                formatted_prompt,
+                **generation_options,
+            )
         )
 
 
@@ -235,13 +262,17 @@ class LocalMedGemmaVisionProcessor:
         if not image_path.is_file():
             raise RuntimeError("private image evidence is unavailable")
         prompt = (
-            "Describe only directly visible characteristics in this image. Do not infer a "
-            "diagnosis, fracture, internal injury, cause or clinical severity. Return only JSON: "
-            '{"observations":[{"characteristic":"visible_skin_color_change | '
-            'visible_open_skin_area | visible_swelling_or_shape_change | visible_bruising | '
-            'visible_bleeding | image_quality | other_visible_characteristic",'
-            '"description":"brief observation","certainty":"clear | uncertain"}],'
-            '"limitations":["image limits"]}.'
+            "SYSTEM INSTRUCTION: Think silently if needed; do not output reasoning. "
+            "Report only directly visible image evidence. Never infer a diagnosis, injury, "
+            "cause or urgency. Return exactly one JSON object, without markdown, with this "
+            'shape: {"observations":[],"limitations":["Image cannot show internal injury."]}. '
+            "Each observation, if any, must have a characteristic code, a short description, "
+            "and certainty. Allowed characteristic codes: visible_skin_color_change, "
+            "visible_open_skin_area, visible_swelling_or_shape_change, visible_bruising, "
+            "visible_bleeding, image_quality, other_visible_characteristic. Certainty is "
+            "clear or uncertain. If no allowed visible characteristic is evident, return an "
+            "empty observations array. The image is a synthetic blue rectangle on gray, not "
+            "a person."
         )
         start = time.perf_counter()
         response = await asyncio.to_thread(self._generate, prompt, str(image_path))
@@ -277,12 +308,54 @@ class LocalMedGemmaVisionProcessor:
 
     def _generate(self, prompt: str, image_path: str) -> str:
         generate_fn = self._generate_fn
+        formatted_prompt = prompt
         if generate_fn is None:
             from mlx_vlm import generate
+            from mlx_vlm.prompt_utils import apply_chat_template
+            from mlx_vlm.utils import load_config
 
             generate_fn = generate
-        output = generate_fn(self._model, self._processor, prompt, image=image_path, max_tokens=256)
+            config = load_config(str(self.model_path))
+            formatted_prompt = apply_chat_template(
+                self._processor, config, prompt, num_images=1
+            )
+        output = generate_fn(
+            self._model,
+            self._processor,
+            formatted_prompt,
+            image=image_path,
+            max_tokens=300,
+            temperature=0.0,
+        )
         return str(getattr(output, "text", output))
+
+
+def _read_wav_16khz_mono(path: Path) -> Any:
+    """Read WAV without invoking an external ffmpeg process."""
+    import numpy as np
+    from scipy.signal import resample_poly
+
+    with wave.open(str(path), "rb") as source:
+        channels = source.getnchannels()
+        sample_rate = source.getframerate()
+        sample_width = source.getsampwidth()
+        frames = source.readframes(source.getnframes())
+    if sample_width == 2:
+        samples = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+    elif sample_width == 4:
+        samples = np.frombuffer(frames, dtype="<i4").astype(np.float32) / 2147483648.0
+    elif sample_width == 1:
+        samples = (np.frombuffer(frames, dtype=np.uint8).astype(np.float32) - 128) / 128.0
+    else:
+        raise ValueError("WAV sample width is unsupported")
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if sample_rate != 16000:
+        from math import gcd
+
+        common = gcd(sample_rate, 16000)
+        samples = resample_poly(samples, 16000 // common, sample_rate // common)
+    return np.asarray(samples, dtype=np.float32)
 
 
 def _language_prompt(request: LanguageInput) -> str:
@@ -302,9 +375,15 @@ def _language_prompt(request: LanguageInput) -> str:
 
 
 def _json_payload(response: str) -> dict[str, Any]:
-    """Parse a single JSON object, rejecting prose or malformed model output."""
+    """Parse one object, allowing a surrounding Markdown JSON fence."""
+    candidate = response.strip()
+    if candidate.startswith("```json"):
+        candidate = candidate[7:]
+        if candidate.rstrip().endswith("```"):
+            candidate = candidate.rstrip()[:-3]
+        candidate = candidate.strip()
     try:
-        payload = json.loads(response)
+        payload = json.loads(candidate)
     except json.JSONDecodeError as exc:
         raise ValueError("model output was not valid JSON") from exc
     if not isinstance(payload, dict):
