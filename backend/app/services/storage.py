@@ -22,9 +22,11 @@ IMAGE_FORMATS = {
 }
 AUDIO_FORMATS = {
     ".flac": ("FLAC", "audio/flac"),
+    ".m4a": ("MP4", "audio/mp4"),
     ".mp3": ("MP3", "audio/mpeg"),
     ".ogg": ("OGG", "audio/ogg"),
     ".opus": ("OGG", "audio/ogg"),
+    ".webm": ("WEBM", "audio/webm"),
     ".wav": ("WAV", "audio/wav"),
 }
 
@@ -162,6 +164,10 @@ class PrivateFileStorage:
             return "audio/flac"
         if expected_format == "OGG" and data.startswith(b"OggS"):
             return "audio/ogg"
+        if expected_format == "MP4" and len(data) >= 12 and data[4:8] == b"ftyp":
+            return "audio/mp4"
+        if expected_format == "WEBM" and data.startswith(b"\x1aE\xdf\xa3"):
+            return "audio/webm"
         if expected_format == "MP3" and (
             data.startswith(b"ID3")
             or (len(data) >= 2 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0)

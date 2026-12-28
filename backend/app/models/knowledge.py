@@ -34,9 +34,7 @@ class KnowledgeSourceRecord(Base):
         back_populates="source", cascade="all, delete-orphan"
     )
 
-    __table_args__ = (
-        Index("ix_knowledge_sources_sha256", "source_sha256"),
-    )
+    __table_args__ = (Index("ix_knowledge_sources_sha256", "source_sha256"),)
 
 
 class KnowledgeSectionRecord(Base):

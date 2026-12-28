@@ -29,7 +29,7 @@ def _observation(
 
 def _create_case(client) -> str:
     app.dependency_overrides[get_settings] = lambda: Settings(
-        database_url="sqlite+pysqlite:///:memory:"
+        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock"
     )
     patient_response = client.post(
         "/api/v1/patients",
@@ -65,7 +65,7 @@ def test_process_clarify_resume_and_read_assessment(client) -> None:
     assessment = client.get(f"/api/v1/cases/{case_id}/assessment")
     assert assessment.status_code == 200
     assert assessment.json()["reported_symptoms"][0]["value"] == "right hand"
-    assert assessment.json()["missing_information"] == ["mechanism", "onset"]
+    assert assessment.json()["missing_information"] == ["onset"]
     assert assessment.json()["clinical_urgency"] == "unassessed"
 
     resumed = client.post(
@@ -92,7 +92,28 @@ def test_clarification_endpoint_rejects_cases_not_paused(client) -> None:
     case_id = _create_case(client)
     response = client.post(
         f"/api/v1/cases/{case_id}/clarifications",
-        json={"observations": [_observation("onset", "synthetic") ]},
+        json={"observations": [_observation("onset", "synthetic")]},
     )
 
     assert response.status_code == 409
+
+
+def test_local_model_failure_does_not_fall_back_to_mock(client, tmp_path) -> None:
+    case_id = _create_case(client)
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite+pysqlite:///:memory:",
+        inference_mode="local",
+        qwen_model_path=tmp_path / "missing-approved-qwen",
+    )
+    evidence = client.post(
+        f"/api/v1/cases/{case_id}/evidence",
+        data={"modality": "text", "content": "My hand hurts today."},
+    )
+    assert evidence.status_code == 201
+    response = client.post(
+        f"/api/v1/cases/{case_id}/process",
+        json={"observations": [_observation("reported_symptom", "My hand hurts today.")]},
+    )
+    assert response.status_code == 503
+    assert "No mock result was substituted" in response.json()["detail"]
+    assert client.get(f"/api/v1/cases/{case_id}/status").json()["status"] == "intake"

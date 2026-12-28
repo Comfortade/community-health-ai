@@ -303,8 +303,6 @@ def match_facilities(
     """Rank nearby facilities and disclose unknowns, source age and simulation."""
     if not consented:
         raise PermissionError("explicit demonstration-location consent is required")
-    if not synthetic_location:
-        raise PermissionError("only explicitly synthetic locations are routable in this stage")
     if not requirements_authorized:
         raise PermissionError("care requirements must be clinician-confirmed or a labeled scenario")
     if not -180 <= origin[0] <= 180 or not -90 <= origin[1] <= 90:

@@ -381,3 +381,84 @@ could not manage browser processes; the authorized local run passed on the same
 installed Chrome binary. No browser binary or model framework was downloaded for
 Stage 10. Stage 10 is complete; no public deployment or contact with a real
 facility occurred.
+
+## Stage 11: patient-centered application redesign (in progress)
+
+### Implemented so far
+
+- Patient onboarding is account-free and asks optional preferred name, coarse
+  age/unknown and English/Pidgin. The API issues a random opaque HttpOnly,
+  SameSite=Strict cookie with a configurable expiry. Only its SHA-256 digest is
+  stored; sessions can be revoked. Case authorization is bound to the guest
+  patient and current-session recovery returns the latest owned case. Patient
+  credentials are absent from frontend storage and URLs. Professional role and
+  facility authorization remain separate.
+- The patient intake now uses the requested English headline, natural-language
+  complaint and Continue action. Text, audio, image or optional body-region
+  selection can be submitted. The body-region control has accessible front/back
+  groups, multiple selection, laterality and skip behavior. Selected regions
+  are stored as patient-reported evidence.
+- English/Pidgin text is in a separate module. Several Pidgin strings still
+  require native-speaker review and not every screen is fully translated.
+- Recording dynamically chooses an available MP4/WebM/Ogg codec, handles
+  permission failures, exposes duration/playback and releases the microphone.
+  Browser-decoded audio gets a 16 kHz mono WAV model-input copy while the
+  original remains private. Backend checks WAV, MP4, WebM, Ogg, MP3 and FLAC
+  signatures. ASR results are saved as unconfirmed evidence for patient
+  correction/confirmation.
+- Normal inference mode is `local`. English/Pidgin Whisper, Qwen and MedGemma
+  adapters are wired sequentially through the API. Explicit `mock` mode is for
+  tests and is identified in the status response and banner; local failures
+  return a sanitized processing error without mock fallback. E5 remains wired
+  at the retrieval-provider layer; because no authoritative guidance corpus is
+  loaded, intake does not claim E5-backed clinical guidance.
+- Photo capture and file selection are separate. Image preview, removal,
+  multiple selection and existing server-side metadata stripping remain.
+- Location can be permission-requested, entered by coordinates or selected on
+  a map after separate case/location consent. PostGIS matching can use the
+  consented point; OSRM is enabled only for coordinates explicitly marked
+  synthetic. Non-synthetic coordinates are not sent to external routing.
+- Removed the required mechanism question from generic clarification because it
+  can force an injury framing for unrelated symptoms. Current graph questions
+  are based on missing body location/onset and unknown/conflicting evidence.
+  Patient summaries use patient-friendly headings, hide photo sections when no
+  photo exists, and explain that observations are provisional.
+
+### Verification in this sandbox
+
+- Full default suite: 87 passed, 11 optional skips. Ruff and `uv lock --check`
+  passed. Frontend TypeScript production build passed, and Playwright discovers
+  all six desktop/mobile cases. Browser execution remains blocked by loopback
+  restrictions.
+- Focused API/storage/model-contract suites passed during implementation;
+  explicit local-mode failure testing confirms missing Qwen files produce a 503
+  and leave the case unprocessed rather than substituting mocks.
+- The guest/session, preferred-name and consent/location migration ran against a
+  focused SQLite database stamped at the previous Stage 10 revision.
+- A native Qwen smoke test was attempted with the existing cached model and
+  failed at MLX initialization: this sandbox exposes no Metal device. This is
+  not an inference result and no model output was produced. Stage 10's earlier
+  native results remain separate and do not verify this new API integration.
+- PostgreSQL on `127.0.0.1:5432` is denied by sandbox networking, and Uvicorn
+  could not bind `127.0.0.1:8765` (`operation not permitted`). Therefore Stage
+  11 Playwright browser verification, live PostgreSQL/Alembic drift checks,
+  screenshots and leaving both servers running could not be completed here.
+  No privilege escalation or macOS security change was attempted.
+
+### Remaining work
+
+- Run the full Stage 11 desktop/mobile Playwright journeys and capture revised
+  screenshots once loopback bind/browser management is permitted.
+- Verify the new migration and facility consent path against the running local
+  PostgreSQL/PostGIS service; run the complete Stage 11 integration journey.
+- Run actual English and Nigerian Pidgin ASR, Qwen, MedGemma and E5 through the
+  revised configured application path in a Metal-enabled host context. Compare
+  actual inference separately from deterministic tests and report latency/RSS.
+- Finish native-speaker review, complete Pidgin consistency, and test Safari
+  recording, camera permission, file input and audio decoding on actual Safari.
+- Add or refine a body illustration and finish clinician-dashboard changes
+  only after desktop/mobile browser review confirms the existing professional
+  workspace meets the requested evidence and journey needs.
+
+No new dependencies, model downloads, paid APIs, public deployment or real
+facility contact occurred in Stage 11.

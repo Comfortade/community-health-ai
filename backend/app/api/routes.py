@@ -1,12 +1,26 @@
 """Versioned API routes."""
 
+import asyncio
 import json
+import secrets
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,6 +39,7 @@ from app.models import (
     EvidenceItem,
     EvidenceModality,
     Facility,
+    GuestSession,
     NotificationRecord,
     Patient,
     PatientCase,
@@ -54,6 +69,7 @@ from app.schemas.workflow import (
     CaseWorkflowResponse,
 )
 from app.services.multimodal.fusion import EvidenceObservation
+from app.services.multimodal.local_inference import infer_case_evidence, transcribe_local
 from app.services.orchestration.workflow import run_case_workflow
 from app.services.referral.facilities import MockRouter, OSRMRouter, match_facilities
 from app.services.referral.lifecycle import (
@@ -76,6 +92,113 @@ from app.services.storage import (
 from app.services.triage.protocol import assign_clinical_urgency
 
 router = APIRouter()
+
+
+@router.post("/api/v1/guest-sessions", status_code=status.HTTP_201_CREATED, tags=["patients"])
+def create_guest_session(
+    payload: dict,
+    response: Response,
+    database: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict[str, str]:
+    """Create an anonymous patient and issue a revocable HttpOnly session cookie."""
+    language = payload.get("preferred_language", "en")
+    if language not in {"en", "pcm"}:
+        raise HTTPException(status_code=422, detail="choose English or Nigerian Pidgin")
+    name = payload.get("preferred_name")
+    if name is not None and (not isinstance(name, str) or len(name.strip()) > 80):
+        raise HTTPException(status_code=422, detail="preferred name must be at most 80 characters")
+    age_group = payload.get("age_group")
+    if age_group not in {None, "child", "adolescent", "adult", "older_adult"}:
+        raise HTTPException(status_code=422, detail="age group is invalid")
+    patient_id = uuid4()
+    patient = Patient(
+        id=patient_id,
+        anonymized_demo_identifier=f"guest-{uuid4().hex[:16]}",
+        demo_account_id=f"guest:{patient_id}",
+        preferred_name=name.strip() if name and name.strip() else None,
+        preferred_language=language,
+        age_group=age_group,
+    )
+    raw_cookie = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + timedelta(hours=settings.guest_session_hours)
+    database.add(patient)
+    database.flush()
+    database.add(
+        GuestSession(
+            patient_id=patient_id,
+            token_digest=sha256(raw_cookie.encode()).hexdigest(),
+            expires_at=expires_at,
+        )
+    )
+    database.commit()
+    response.set_cookie(
+        settings.guest_session_cookie_name,
+        raw_cookie,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+        max_age=settings.guest_session_hours * 3600,
+        path="/",
+    )
+    return {"patient_id": str(patient_id), "expires_at": expires_at.isoformat()}
+
+
+@router.delete("/api/v1/guest-sessions", status_code=status.HTTP_204_NO_CONTENT, tags=["patients"])
+def revoke_guest_session(
+    request: Request,
+    response: Response,
+    database: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """Revoke the current guest session and clear its browser cookie."""
+    raw_cookie = request.cookies.get(settings.guest_session_cookie_name)
+    if raw_cookie:
+        session = database.scalar(
+            select(GuestSession).where(
+                GuestSession.token_digest == sha256(raw_cookie.encode()).hexdigest()
+            )
+        )
+        if session and session.revoked_at is None:
+            session.revoked_at = datetime.now(UTC)
+            database.commit()
+    response.delete_cookie(settings.guest_session_cookie_name, path="/", samesite="strict")
+
+
+@router.get("/api/v1/guest-sessions/current", tags=["patients"])
+def current_guest_session(
+    database: Annotated[Session, Depends(get_db)],
+    principal: Annotated[DemoPrincipal, Depends(get_demo_principal)],
+) -> dict[str, str | None]:
+    """Recover the current browser-managed guest and its most recent case after reload."""
+    if principal.role != "patient" or not principal.subject.startswith("guest:"):
+        raise HTTPException(status_code=401, detail="patient guest session required")
+    patient = database.scalar(select(Patient).where(Patient.demo_account_id == principal.subject))
+    if patient is None:
+        raise HTTPException(status_code=401, detail="patient guest session is no longer valid")
+    latest_case = database.scalar(
+        select(PatientCase)
+        .where(PatientCase.patient_id == patient.id)
+        .order_by(PatientCase.created_at.desc())
+        .limit(1)
+    )
+    latest_referral = (
+        database.scalar(
+            select(Referral)
+            .where(Referral.case_id == latest_case.id)
+            .order_by(Referral.created_at.desc())
+            .limit(1)
+        )
+        if latest_case
+        else None
+    )
+    return {
+        "patient_id": str(patient.id),
+        "preferred_language": patient.preferred_language.value,
+        "case_id": str(latest_case.id) if latest_case else None,
+        "complaint": latest_case.original_patient_complaint if latest_case else None,
+        "referral_id": str(latest_referral.id) if latest_referral else None,
+    }
 
 
 def _patient_case(database: Session, case_id: UUID, principal: DemoPrincipal) -> PatientCase:
@@ -121,15 +244,17 @@ def health_check() -> HealthResponse:
 
 
 @router.get("/api/v1/status", response_model=StatusResponse, tags=["status"])
-def application_status() -> StatusResponse:
+def application_status(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> StatusResponse:
     """Expose non-sensitive application configuration for local verification."""
-    settings = get_settings()
     return StatusResponse(
         status="ok",
         app_name=settings.app_name,
         environment=settings.app_env,
         version="0.1.0",
         database_configured=bool(settings.database_url),
+        inference_mode=settings.inference_mode,
     )
 
 
@@ -214,25 +339,42 @@ def get_case(
     return _patient_case(database, case_id, principal)
 
 
-def _process_case_observations(
+async def _process_case_observations(
     case_id: UUID,
     request: CaseWorkflowRequest,
     database: Session,
     settings: Settings,
     principal: DemoPrincipal,
 ) -> CaseWorkflowResponse:
-    """Run validated synthetic evidence through the resumable workflow."""
+    """Run configured local inference or explicitly selected deterministic mocks."""
     case = _patient_case(database, case_id, principal)
     try:
-        state = run_case_workflow(
+        incoming = list(request.observations)
+        if settings.inference_mode == "local":
+            storage = PrivateFileStorage(settings.upload_storage_dir)
+            evidence_items = list(
+                database.scalars(select(EvidenceItem).where(EvidenceItem.case_id == case.id)).all()
+            )
+            incoming.extend(
+                await infer_case_evidence(
+                    case=case, evidence_items=evidence_items, settings=settings, storage=storage
+                )
+            )
+        state = await asyncio.to_thread(
+            run_case_workflow,
             case_id=case_id,
-            incoming_observations=[item.model_dump(mode="json") for item in request.observations],
+            incoming_observations=[item.model_dump(mode="json") for item in incoming],
             database_url=settings.database_url,
         )
     except Exception as exc:
         raise HTTPException(
             status_code=503,
-            detail="case workflow could not run; verify local workflow and database configuration",
+            detail=(
+                "Local model processing failed. Check the approved model cache and Apple Silicon "
+                "runtime, then retry. No mock result was substituted."
+                if settings.inference_mode == "local"
+                else "The deterministic workflow could not run; check local database configuration."
+            ),
         ) from exc
 
     assessment = case.assessment
@@ -256,9 +398,7 @@ def _process_case_observations(
         item for item in observation_data if item["modality"] == EvidenceModality.IMAGE.value
     ]
     assessment.injury_history = [
-        item
-        for item in observation_data
-        if item["normalized_concept"] in history_concepts
+        item for item in observation_data if item["normalized_concept"] in history_concepts
     ]
     assessment.retrieval_references = state.get("retrieval_results", [])
     assessment.missing_information = state.get("missing_information", [])
@@ -311,7 +451,7 @@ def _process_case_observations(
     response_model=CaseWorkflowResponse,
     tags=["workflow"],
 )
-def process_case(
+async def process_case(
     case_id: UUID,
     request: CaseWorkflowRequest,
     database: Annotated[Session, Depends(get_db)],
@@ -319,7 +459,7 @@ def process_case(
     principal: Annotated[DemoPrincipal, Depends(get_demo_principal)],
 ) -> CaseWorkflowResponse:
     """Validate and process synthetic structured evidence for a case."""
-    return _process_case_observations(case_id, request, database, settings, principal)
+    return await _process_case_observations(case_id, request, database, settings, principal)
 
 
 @router.post(
@@ -327,7 +467,7 @@ def process_case(
     response_model=CaseWorkflowResponse,
     tags=["workflow"],
 )
-def submit_case_clarification(
+async def submit_case_clarification(
     case_id: UUID,
     request: CaseWorkflowRequest,
     database: Annotated[Session, Depends(get_db)],
@@ -338,7 +478,7 @@ def submit_case_clarification(
     case = _patient_case(database, case_id, principal)
     if case.assessment_status is not CaseStatus.AWAITING_CLARIFICATION:
         raise HTTPException(status_code=409, detail="case is not awaiting clarification")
-    return _process_case_observations(case_id, request, database, settings, principal)
+    return await _process_case_observations(case_id, request, database, settings, principal)
 
 
 @router.get(
@@ -363,13 +503,9 @@ def get_case_assessment(
     ]
     observations_by_id = {item["observation_id"]: item for item in observation_items}
     observations = [
-        EvidenceObservation.model_validate(item)
-        for item in observations_by_id.values()
+        EvidenceObservation.model_validate(item) for item in observations_by_id.values()
     ]
-    references = [
-        RetrievalResult.model_validate(item)
-        for item in assessment.retrieval_references
-    ]
+    references = [RetrievalResult.model_validate(item) for item in assessment.retrieval_references]
     return AssessmentResponse(
         case_id=case.id,
         status=case.assessment_status,
@@ -539,6 +675,69 @@ def list_case_evidence(
     ]
 
 
+@router.post("/api/v1/cases/{case_id}/evidence/{evidence_id}/transcript", tags=["evidence"])
+async def transcribe_patient_audio(
+    case_id: UUID,
+    evidence_id: UUID,
+    database: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    storage: Annotated[PrivateFileStorage, Depends(get_upload_storage)],
+    principal: Annotated[DemoPrincipal, Depends(get_demo_principal)],
+) -> dict[str, str]:
+    """Return actual local ASR output for patient confirmation or correction."""
+    case = _patient_case(database, case_id, principal)
+    evidence = database.get(EvidenceItem, evidence_id)
+    if (
+        evidence is None
+        or evidence.case_id != case.id
+        or evidence.modality is not EvidenceModality.AUDIO
+    ):
+        raise HTTPException(status_code=404, detail="audio evidence not found")
+    if settings.inference_mode == "mock":
+        transcript = "Synthetic mock transcript: audio input received."
+        inference_source = "deterministic_mock"
+        model_identifier = "mock-speech"
+    else:
+        try:
+            transcript = await transcribe_local(
+                evidence=evidence, language=case.language.value, settings=settings, storage=storage
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Local speech recognition failed. Check the approved model and audio format, "
+                    "then retry."
+                ),
+            ) from exc
+        inference_source = "local_speech_recognition"
+        model_identifier = (
+            "Africanvoice/african_voices_naija_small"
+            if case.language.value == "pcm"
+            else "openai/whisper-small"
+        )
+    transcript_evidence = EvidenceItem(
+        case_id=case.id,
+        modality=EvidenceModality.TEXT,
+        original_content=transcript,
+        source_provenance={
+            "source": inference_source,
+            "model_identifier": model_identifier,
+            "patient_confirmation_required": True,
+        },
+        processing_status=ProcessingStatus.AWAITING_CONFIRMATION,
+    )
+    database.add(transcript_evidence)
+    database.commit()
+    database.refresh(transcript_evidence)
+    return {
+        "transcript": transcript,
+        "language": case.language.value,
+        "inference": "mock" if settings.inference_mode == "mock" else "actual_local_model",
+        "evidence_id": str(transcript_evidence.id),
+    }
+
+
 @router.get("/api/v1/evidence/{evidence_id}/content", tags=["evidence"])
 def read_evidence_content(
     evidence_id: UUID,
@@ -564,8 +763,9 @@ def read_evidence_content(
     except UploadValidationError as exc:
         raise HTTPException(status_code=404, detail="evidence file unavailable") from exc
     media_type = evidence.source_provenance.get("media_type", "application/octet-stream")
-    return FileResponse(path, media_type=media_type, filename=path.name,
-                        headers={"Cache-Control": "no-store"})
+    return FileResponse(
+        path, media_type=media_type, filename=path.name, headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.get(
@@ -598,19 +798,29 @@ def save_case_consent(
     """Record or renew patient-controlled case/location sharing consent."""
     case = _patient_case(database, case_id, principal)
     consent = create_consent(
-        database, case_id=case.id, patient_account_id=principal.subject,
+        database,
+        case_id=case.id,
+        patient_account_id=principal.subject,
         share_case_details=request.share_case_details,
-        share_synthetic_location=request.share_synthetic_location,
-        latitude=request.latitude, longitude=request.longitude,
+        share_location=request.share_location,
+        location_is_synthetic=request.location_is_synthetic,
+        latitude=request.latitude,
+        longitude=request.longitude,
     )
     database.commit()
-    return {"case_id": str(case_id), "share_case_details": consent.share_case_details,
-            "share_synthetic_location": consent.share_synthetic_location,
-            "revoked": False, "demonstration": True}
+    return {
+        "case_id": str(case_id),
+        "share_case_details": consent.share_case_details,
+        "share_location": consent.share_location,
+        "location_is_synthetic": consent.location_is_synthetic,
+        "revoked": False,
+        "demonstration": True,
+    }
 
 
-@router.delete("/api/v1/cases/{case_id}/consent", status_code=status.HTTP_204_NO_CONTENT,
-               tags=["referrals"])
+@router.delete(
+    "/api/v1/cases/{case_id}/consent", status_code=status.HTTP_204_NO_CONTENT, tags=["referrals"]
+)
 def revoke_case_consent(
     case_id: UUID,
     database: Annotated[Session, Depends(get_db)],
@@ -621,41 +831,55 @@ def revoke_case_consent(
     if consent is not None:
         consent.revoked_at = datetime.now(UTC)
         consent.share_case_details = False
-        consent.share_synthetic_location = False
-        consent.synthetic_latitude = None
-        consent.synthetic_longitude = None
+        consent.share_location = False
+        consent.location_is_synthetic = False
+        consent.latitude = None
+        consent.longitude = None
         database.commit()
 
 
-@router.post("/api/v1/facilities/search", response_model=list[FacilityMatchRead],
-             tags=["facilities"])
+@router.post(
+    "/api/v1/facilities/search", response_model=list[FacilityMatchRead], tags=["facilities"]
+)
 def search_facilities(
     request: FacilitySearchRequest,
     database: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
     principal: Annotated[DemoPrincipal, Depends(get_demo_principal)],
 ) -> list[FacilityMatchRead]:
-    """Search nearby facilities using only a consented synthetic location."""
+    """Search nearby facilities using only an explicitly consented location."""
     case = _patient_case(database, request.case_id, principal)
     consent = database.scalar(select(CaseConsent).where(CaseConsent.case_id == case.id))
-    if consent is None or consent.revoked_at is not None or not consent.share_synthetic_location:
+    if consent is None or consent.revoked_at is not None or not consent.share_location:
         raise HTTPException(status_code=403, detail="synthetic location consent is required")
     if request.requirements_source == "clinician_confirmed":
         raise HTTPException(
             status_code=403, detail="clinician-confirmed requirements require clinician review"
         )
-    router_provider = OSRMRouter(settings.osrm_base_url) if settings.osrm_base_url else MockRouter()
+    if consent.location_is_synthetic:
+        router_provider = (
+            OSRMRouter(settings.osrm_base_url) if settings.osrm_base_url else MockRouter()
+        )
+    else:
+        router_provider = None
     results = match_facilities(
-        database, origin=(consent.synthetic_longitude, consent.synthetic_latitude),
-        required_capabilities=request.required_capabilities, consented=True,
-        synthetic_location=True, requirements_authorized=True, router=router_provider,
+        database,
+        origin=(consent.longitude, consent.latitude),
+        required_capabilities=request.required_capabilities,
+        consented=True,
+        synthetic_location=consent.location_is_synthetic,
+        requirements_authorized=True,
+        router=router_provider,
         radius_meters=request.radius_meters,
     )
     return [
         FacilityMatchRead(
-            facility_id=match.facility.id, name=match.facility.name,
-            facility_type=match.facility.facility_type, latitude=match.facility.latitude,
-            longitude=match.facility.longitude, address=match.facility.address,
+            facility_id=match.facility.id,
+            name=match.facility.name,
+            facility_type=match.facility.facility_type,
+            latitude=match.facility.latitude,
+            longitude=match.facility.longitude,
+            address=match.facility.address,
             capabilities=match.facility.capabilities,
             emergency_services=match.facility.emergency_services,
             availability=match.facility.availability.value,
@@ -665,13 +889,19 @@ def search_facilities(
             straight_line_meters=match.straight_line_meters,
             route_distance_meters=match.route.distance_meters if match.route else None,
             route_duration_seconds=match.route.duration_seconds if match.route else None,
-            reasons=list(match.reasons), limitations=list(match.limitations),
-        ) for match in results
+            reasons=list(match.reasons),
+            limitations=list(match.limitations),
+        )
+        for match in results
     ]
 
 
-@router.post("/api/v1/cases/{case_id}/referrals", response_model=ReferralRead,
-             status_code=status.HTTP_201_CREATED, tags=["referrals"])
+@router.post(
+    "/api/v1/cases/{case_id}/referrals",
+    response_model=ReferralRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["referrals"],
+)
 def make_referral(
     case_id: UUID,
     request: ReferralCreate,
@@ -683,9 +913,13 @@ def make_referral(
     if facility is None:
         raise HTTPException(status_code=404, detail="facility not found")
     try:
-        referral = create_referral(database, case=case, facility=facility,
-                                   actor_id=principal.subject,
-                                   idempotency_key=request.idempotency_key)
+        referral = create_referral(
+            database,
+            case=case,
+            facility=facility,
+            actor_id=principal.subject,
+            idempotency_key=request.idempotency_key,
+        )
         database.commit()
         database.refresh(referral)
         return referral
@@ -725,8 +959,9 @@ def get_referral(
     return _authorized_referral(database, referral_id, principal)
 
 
-@router.get("/api/v1/facility/referrals", response_model=list[ReferralRead],
-            tags=["facility portal"])
+@router.get(
+    "/api/v1/facility/referrals", response_model=list[ReferralRead], tags=["facility portal"]
+)
 def list_facility_referrals(
     database: Annotated[Session, Depends(get_db)],
     principal: Annotated[DemoPrincipal, Depends(get_demo_principal)],
@@ -738,12 +973,16 @@ def list_facility_referrals(
     )
     if facility is None:
         raise HTTPException(status_code=403, detail="facility account is not configured")
-    return list(database.scalars(
-        select(Referral).where(
-            Referral.facility_id == facility.id,
+    return list(
+        database.scalars(
+            select(Referral)
+            .where(
+                Referral.facility_id == facility.id,
                 Referral.status.in_([ReferralStatus.PENDING, ReferralStatus.ACCEPTED]),
-        ).order_by(Referral.created_at)
-    ))
+            )
+            .order_by(Referral.created_at)
+        )
+    )
 
 
 @router.get("/api/v1/professional/cases", tags=["clinical review"])
@@ -786,12 +1025,16 @@ def professional_case_queue(
         )
         if urgency is not None and clinical_urgency is not urgency:
             continue
-        result.append({
-            "case_id": str(case.id), "assessment_status": case.assessment_status.value,
-            "clinical_urgency": clinical_urgency.value,
-            "reported_complaint": case.original_patient_complaint,
-            "created_at": case.created_at.isoformat(), "demonstration": True,
-        })
+        result.append(
+            {
+                "case_id": str(case.id),
+                "assessment_status": case.assessment_status.value,
+                "clinical_urgency": clinical_urgency.value,
+                "reported_complaint": case.original_patient_complaint,
+                "created_at": case.created_at.isoformat(),
+                "demonstration": True,
+            }
+        )
     return sorted(result, key=lambda item: (item["clinical_urgency"], item["created_at"]))
 
 
@@ -814,35 +1057,49 @@ def professional_case_detail(
         raise HTTPException(status_code=403, detail="professional review access required")
     assessment = case.assessment
     return {
-        "case_id": str(case.id), "status": case.assessment_status.value,
+        "case_id": str(case.id),
+        "status": case.assessment_status.value,
         "assessment_status": case.assessment_status.value,
         "reported_complaint": case.original_patient_complaint,
         "suspected_injury_categories": case.suspected_injury_categories,
         "clinical_urgency": assessment.clinical_urgency.value if assessment else "unassessed",
         "summary": assessment.structured_summary if assessment else None,
         "observations": [
-            * (assessment.consolidated_symptoms if assessment else []),
-            * (assessment.visual_observations if assessment else []),
-            * (assessment.injury_history if assessment else []),
+            *(assessment.consolidated_symptoms if assessment else []),
+            *(assessment.visual_observations if assessment else []),
+            *(assessment.injury_history if assessment else []),
         ],
         "missing_information": assessment.missing_information if assessment else [],
         "conflicts": assessment.conflicting_observations if assessment else [],
         "references": assessment.retrieval_references if assessment else [],
-        "evidence": [{"id": str(item.id), "modality": item.modality.value,
-                      "content": item.original_content, "source_provenance": item.source_provenance,
-                      "processing_status": item.processing_status.value,
-                      "file_available": item.private_file_ref is not None}
-                     for item in case.evidence_items],
-        "events": [{"id": str(event.id), "event_type": event.event_type.value,
-                    "actor": event.actor, "created_at": event.created_at.isoformat()}
-                   for event in case.events],
+        "evidence": [
+            {
+                "id": str(item.id),
+                "modality": item.modality.value,
+                "content": item.original_content,
+                "source_provenance": item.source_provenance,
+                "processing_status": item.processing_status.value,
+                "file_available": item.private_file_ref is not None,
+            }
+            for item in case.evidence_items
+        ],
+        "events": [
+            {
+                "id": str(event.id),
+                "event_type": event.event_type.value,
+                "actor": event.actor,
+                "created_at": event.created_at.isoformat(),
+            }
+            for event in case.events
+        ],
         "demonstration": True,
         "created_at": case.created_at.isoformat(),
     }
 
 
-@router.post("/api/v1/referrals/{referral_id}/accept", response_model=ReferralRead,
-             tags=["referrals"])
+@router.post(
+    "/api/v1/referrals/{referral_id}/accept", response_model=ReferralRead, tags=["referrals"]
+)
 def accept_referral_route(
     referral_id: UUID,
     database: Annotated[Session, Depends(get_db)],
@@ -868,8 +1125,9 @@ def accept_referral_route(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.post("/api/v1/referrals/{referral_id}/decline", response_model=ReferralRead,
-             tags=["referrals"])
+@router.post(
+    "/api/v1/referrals/{referral_id}/decline", response_model=ReferralRead, tags=["referrals"]
+)
 def decline_referral_route(
     referral_id: UUID,
     database: Annotated[Session, Depends(get_db)],
@@ -895,8 +1153,9 @@ def decline_referral_route(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.post("/api/v1/referrals/{referral_id}/cancel", response_model=ReferralRead,
-             tags=["referrals"])
+@router.post(
+    "/api/v1/referrals/{referral_id}/cancel", response_model=ReferralRead, tags=["referrals"]
+)
 def cancel_referral_route(
     referral_id: UUID,
     database: Annotated[Session, Depends(get_db)],
@@ -918,8 +1177,9 @@ def cancel_referral_route(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.patch("/api/v1/referrals/{referral_id}/journey", response_model=ReferralRead,
-              tags=["referrals"])
+@router.patch(
+    "/api/v1/referrals/{referral_id}/journey", response_model=ReferralRead, tags=["referrals"]
+)
 def update_journey_route(
     referral_id: UUID,
     request: JourneyUpdate,
@@ -933,8 +1193,13 @@ def update_journey_route(
             raise HTTPException(status_code=404, detail="facility not found")
         require_facility(principal, facility.external_id)
     try:
-        update_journey(database, referral=referral, target=request.journey_status,
-                       actor_id=principal.subject, actor_role=principal.role)
+        update_journey(
+            database,
+            referral=referral,
+            target=request.journey_status,
+            actor_id=principal.subject,
+            actor_role=principal.role,
+        )
         database.commit()
         database.refresh(referral)
         return referral
@@ -946,8 +1211,11 @@ def update_journey_route(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.post("/api/v1/cases/{case_id}/clinical-review",
-             response_model=ClinicianReviewResponse, tags=["clinical review"])
+@router.post(
+    "/api/v1/cases/{case_id}/clinical-review",
+    response_model=ClinicianReviewResponse,
+    tags=["clinical review"],
+)
 def clinician_review(
     case_id: UUID,
     request: ClinicianReviewRequest,
@@ -960,34 +1228,56 @@ def clinician_review(
         raise HTTPException(status_code=404, detail="case not found")
     try:
         assessment = assign_clinical_urgency(
-            database, case_id=case.id, urgency=request.clinical_urgency,
-            actor_id=principal.subject, actor_role="clinician",
-            evidence_ids=tuple(request.evidence_ids), override_reason=request.override_reason,
+            database,
+            case_id=case.id,
+            urgency=request.clinical_urgency,
+            actor_id=principal.subject,
+            actor_role="clinician",
+            evidence_ids=tuple(request.evidence_ids),
+            override_reason=request.override_reason,
         )
-        database.add(CaseEvent(case_id=case.id, event_type=CaseEventType.CLINICIAN_REVIEWED,
-                               actor=principal.subject))
+        database.add(
+            CaseEvent(
+                case_id=case.id,
+                event_type=CaseEventType.CLINICIAN_REVIEWED,
+                actor=principal.subject,
+            )
+        )
         alerts = 0
         consent = database.scalar(select(CaseConsent).where(CaseConsent.case_id == case.id))
         facility_ids: list[UUID] = []
-        if (assessment.clinical_urgency in {ClinicalUrgency.IMMEDIATE, ClinicalUrgency.URGENT}
-                and consent is not None and consent.revoked_at is None
-                and consent.share_case_details and consent.share_synthetic_location
-                and consent.synthetic_latitude is not None
-                and consent.synthetic_longitude is not None):
+        if (
+            assessment.clinical_urgency in {ClinicalUrgency.IMMEDIATE, ClinicalUrgency.URGENT}
+            and consent is not None
+            and consent.revoked_at is None
+            and consent.share_case_details
+            and consent.share_location
+            and consent.latitude is not None
+            and consent.longitude is not None
+        ):
             matches = match_facilities(
-                database, origin=(consent.synthetic_longitude, consent.synthetic_latitude),
-                required_capabilities=set(), consented=True, synthetic_location=True,
-                requirements_authorized=True, radius_meters=25_000,
+                database,
+                origin=(consent.longitude, consent.latitude),
+                required_capabilities=set(),
+                consented=True,
+                synthetic_location=True,
+                requirements_authorized=True,
+                radius_meters=25_000,
             )
             facility_ids = [match.facility.id for match in matches if match.facility.is_simulated]
             alerts = create_urgent_demo_alerts(
-                database, case_id=case.id, urgency=assessment.clinical_urgency,
+                database,
+                case_id=case.id,
+                urgency=assessment.clinical_urgency,
                 facility_ids=facility_ids,
             )
         database.commit()
-        return ClinicianReviewResponse(case_id=case.id,
-                                       clinical_urgency=assessment.clinical_urgency,
-                                       protocol_version="no-rules-v1", alerts_created=alerts)
+        return ClinicianReviewResponse(
+            case_id=case.id,
+            clinical_urgency=assessment.clinical_urgency,
+            protocol_version="no-rules-v1",
+            alerts_created=alerts,
+        )
     except PermissionError as exc:
         database.rollback()
         raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -1014,16 +1304,26 @@ def list_notifications(
     materialize_outbox(database)
     database.commit()
     rows = database.scalars(
-        select(NotificationRecord).where(
+        select(NotificationRecord)
+        .where(
             NotificationRecord.recipient_role == role,
             NotificationRecord.recipient_id == recipient,
             NotificationRecord.sequence > after_sequence,
-        ).order_by(NotificationRecord.sequence).limit(100)
+        )
+        .order_by(NotificationRecord.sequence)
+        .limit(100)
     )
-    return [{"id": row.sequence, "event_id": str(row.event_id),
-             "event_type": row.event_type, "payload": row.payload,
-             "simulated": row.simulated, "created_at": row.created_at.isoformat()}
-            for row in rows]
+    return [
+        {
+            "id": row.sequence,
+            "event_id": str(row.event_id),
+            "event_type": row.event_type,
+            "payload": row.payload,
+            "simulated": row.simulated,
+            "created_at": row.created_at.isoformat(),
+        }
+        for row in rows
+    ]
 
 
 @router.get("/api/v1/notifications/events", tags=["notifications"])
@@ -1051,13 +1351,18 @@ def notification_events(
             with SessionLocal() as session:
                 materialize_outbox(session)
                 session.commit()
-                rows = list(session.scalars(
-                    select(NotificationRecord).where(
-                        NotificationRecord.recipient_role == role,
-                        NotificationRecord.recipient_id == recipient,
-                        NotificationRecord.sequence > cursor,
-                    ).order_by(NotificationRecord.sequence).limit(100)
-                ))
+                rows = list(
+                    session.scalars(
+                        select(NotificationRecord)
+                        .where(
+                            NotificationRecord.recipient_role == role,
+                            NotificationRecord.recipient_id == recipient,
+                            NotificationRecord.sequence > cursor,
+                        )
+                        .order_by(NotificationRecord.sequence)
+                        .limit(100)
+                    )
+                )
                 payloads = [(row.sequence, row.event_type, row.payload) for row in rows]
             if not payloads:
                 yield ": keep-alive\n\n"
@@ -1067,5 +1372,8 @@ def notification_events(
                 cursor = sequence
                 yield f"id: {sequence}\nevent: {event_type}\ndata: {json.dumps(payload)}\n\n"
 
-    return StreamingResponse(stream(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

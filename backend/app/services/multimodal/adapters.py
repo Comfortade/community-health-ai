@@ -272,8 +272,8 @@ class LocalMedGemmaVisionProcessor:
             "visible_open_skin_area, visible_swelling_or_shape_change, visible_bruising, "
             "visible_bleeding, image_quality, other_visible_characteristic. Certainty is "
             "clear or uncertain. If no allowed visible characteristic is evident, return an "
-            "empty observations array. The image is a synthetic blue rectangle on gray, not "
-            "a person."
+            "empty observations array. Report image quality limits when they affect what "
+            "can be seen."
         )
         start = time.perf_counter()
         response = await asyncio.to_thread(self._generate, prompt, str(image_path))
@@ -283,9 +283,8 @@ class LocalMedGemmaVisionProcessor:
             model_identifier=MEDGEMMA_ID,
             model_revision=self.model_revision,
             observations=payload.get("observations", []),
-            limitations=payload.get("limitations") or [
-                "Image-only evidence cannot establish internal injury or clinical urgency."
-            ],
+            limitations=payload.get("limitations")
+            or ["Image-only evidence cannot establish internal injury or clinical urgency."],
             latency_ms=(time.perf_counter() - start) * 1000,
         )
 
@@ -317,9 +316,7 @@ class LocalMedGemmaVisionProcessor:
 
             generate_fn = generate
             config = load_config(str(self.model_path))
-            formatted_prompt = apply_chat_template(
-                self._processor, config, prompt, num_images=1
-            )
+            formatted_prompt = apply_chat_template(self._processor, config, prompt, num_images=1)
         output = generate_fn(
             self._model,
             self._processor,

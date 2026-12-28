@@ -10,19 +10,20 @@ from app.models.enums import ClinicalUrgency, PatientJourneyStatus, ReferralStat
 
 class ConsentRequest(BaseModel):
     share_case_details: bool
-    share_synthetic_location: bool = False
+    share_location: bool = False
+    location_is_synthetic: bool = False
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
 
     @model_validator(mode="after")
     def validate_location_pair(self):
         coordinates_present = self.latitude is not None and self.longitude is not None
-        if self.share_synthetic_location != coordinates_present:
-            raise ValueError("synthetic location consent requires both coordinates")
-        if not self.share_synthetic_location and (
-            self.latitude is not None or self.longitude is not None
-        ):
-            raise ValueError("coordinates require synthetic location consent")
+        if self.share_location != coordinates_present:
+            raise ValueError("location consent requires both coordinates")
+        if not self.share_location and (self.latitude is not None or self.longitude is not None):
+            raise ValueError("coordinates require location consent")
+        if self.location_is_synthetic and not self.share_location:
+            raise ValueError("a synthetic location must be shared for matching")
         return self
 
 

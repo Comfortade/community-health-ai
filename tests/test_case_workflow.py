@@ -85,9 +85,7 @@ def test_graph_bounds_clarification_loops_and_routes_to_review() -> None:
 def test_graph_routes_conflicting_observations_to_clarification() -> None:
     graph = build_case_workflow(checkpointer=InMemorySaver())
     case_id = str(uuid4())
-    positive = EvidenceObservation.model_validate(
-        make_observation("body_location", "right hand")
-    )
+    positive = EvidenceObservation.model_validate(make_observation("body_location", "right hand"))
     negative = positive.model_copy(
         update={"state": ObservationState.NEGATIVE, "value": "no hand concern reported"}
     )

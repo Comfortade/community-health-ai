@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
+import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from "react-leaflet";
 import { ApiClient, ApiError, openNotificationStream } from "./api";
 import type {
   DemoNotification,
@@ -11,24 +11,10 @@ import type {
   Urgency,
   WorkflowResponse,
 } from "./types";
+import { patientCopy } from "./translations";
 
 type Language = "en" | "pcm";
-type Login = { role: Role; token: string };
-
-const copy = {
-  en: {
-    welcome: "Community Health AI", choose: "Choose a language", intake: "Patient intake",
-    question: "How are you feeling, and what happened?", submit: "Save and continue",
-    progress: "Assessment progress", clarify: "Clarification", summary: "Assessment summary",
-    facilities: "Facility matching", tracking: "Referral tracking", language: "Language",
-  },
-  pcm: {
-    welcome: "Community Health AI", choose: "Choose your language", intake: "Tell us wetin happen",
-    question: "How body dey, and wetin happen?", submit: "Save and continue",
-    progress: "Processing update", clarify: "Make we clarify", summary: "Your summary",
-    facilities: "Find a demo facility", tracking: "Referral update", language: "Language",
-  },
-} satisfies Record<Language, Record<string, string>>;
+type Login = { role: Role; token: string; language?: Language; patientId?: string; caseId?: string; complaint?: string; referralId?: string };
 
 const demoTokens: Record<Role, string> = {
   patient: "REMOVED_STATIC_DEMO_CREDENTIAL",
@@ -36,24 +22,68 @@ const demoTokens: Record<Role, string> = {
   facility: "REMOVED_STATIC_DEMO_CREDENTIAL",
 };
 
+async function normalizeAudioForModels(file: File): Promise<File> {
+  if (file.type === "audio/wav" || file.name.toLowerCase().endsWith(".wav")) return file;
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(await file.arrayBuffer());
+    const sampleRate = 16_000;
+    const frameCount = Math.ceil(decoded.duration * sampleRate);
+    const data = new DataView(new ArrayBuffer(44 + frameCount * 2));
+    const writeText = (offset: number, value: string) => [...value].forEach((char, index) => data.setUint8(offset + index, char.charCodeAt(0)));
+    writeText(0, "RIFF"); data.setUint32(4, 36 + frameCount * 2, true); writeText(8, "WAVEfmt ");
+    data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, 1, true);
+    data.setUint32(24, sampleRate, true); data.setUint32(28, sampleRate * 2, true);
+    data.setUint16(32, 2, true); data.setUint16(34, 16, true); writeText(36, "data");
+    data.setUint32(40, frameCount * 2, true);
+    for (let index = 0; index < frameCount; index += 1) {
+      const sourceIndex = Math.min(decoded.length - 1, Math.floor(index * decoded.sampleRate / sampleRate));
+      let sample = 0;
+      for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) sample += decoded.getChannelData(channel)[sourceIndex] / decoded.numberOfChannels;
+      const clamped = Math.max(-1, Math.min(1, sample));
+      data.setInt16(44 + index * 2, clamped < 0 ? clamped * 32768 : clamped * 32767, true);
+    }
+    return new File([data.buffer], `${file.name}.wav`, { type: "audio/wav" });
+  } finally { await context.close(); }
+}
+
 function readLogin(): Login | null {
   const token = sessionStorage.getItem("demo-token");
   const role = sessionStorage.getItem("demo-role") as Role | null;
-  return token && role ? { token, role } : null;
+  return token && role && role !== "patient" ? { token, role } : null;
 }
 
 export default function App() {
   const [login, setLogin] = useState<Login | null>(readLogin);
+  const [checkingGuest, setCheckingGuest] = useState(() => readLogin() === null);
   const [role, setRole] = useState<Role>("patient");
   const [token, setToken] = useState(demoTokens.patient);
+  const [inferenceMode, setInferenceMode] = useState<"local" | "mock" | "unavailable">("unavailable");
+  useEffect(() => {
+    if (!login) return;
+    void new ApiClient(login.token).status().then((value) => setInferenceMode(value.inference_mode))
+      .catch(() => setInferenceMode("unavailable"));
+  }, [login]);
+  useEffect(() => {
+    if (login) { setCheckingGuest(false); return; }
+    void new ApiClient("").currentGuestSession().then((session) => {
+      setLogin({
+        role: "patient", token: "", language: session.preferred_language, patientId: session.patient_id,
+        caseId: session.case_id ?? undefined, complaint: session.complaint ?? undefined,
+        referralId: session.referral_id ?? undefined,
+      });
+    }).catch(() => undefined).finally(() => setCheckingGuest(false));
+  }, [login]);
   if (!login) {
+    if (checkingGuest) return <main className="login-wrap" aria-live="polite">Checking your session…</main>;
     return (
       <LoginPage role={role} token={token} setRole={(next) => { setRole(next); setToken(demoTokens[next]); }}
-        setToken={setToken} onLogin={() => {
-          const next = { role, token: token.trim() };
-          sessionStorage.setItem("demo-role", next.role);
-          sessionStorage.setItem("demo-token", next.token);
+        setToken={setToken} onLogin={(next) => {
           sessionStorage.removeItem("notification-cursor");
+          if (next.role !== "patient") {
+            sessionStorage.setItem("demo-role", next.role);
+            sessionStorage.setItem("demo-token", next.token);
+          }
           setLogin(next);
         }} />
     );
@@ -65,15 +95,16 @@ export default function App() {
         <a className="brand" href="#home">CH<span>AI</span></a>
         <div className="topbar-actions">
           <span className="role-badge">{login.role} portal</span>
-          <button className="quiet-button" onClick={() => {
+          <button className="quiet-button" onClick={async () => {
+            if (login.role === "patient") await client.revokeGuestSession().catch(() => undefined);
             sessionStorage.clear(); setLogin(null);
           }}>Sign out</button>
         </div>
       </header>
       <div className="demo-banner" role="note">
-        Demonstration mode · Synthetic information only · No real hospital is contacted
+        Demonstration mode · Synthetic information only · No real hospital is contacted · {inferenceMode === "local" ? "Local model inference" : inferenceMode === "mock" ? "Mock AI test mode" : "AI processing unavailable"}
       </div>
-      {login.role === "patient" ? <PatientPortal client={client} token={login.token} /> :
+      {login.role === "patient" ? <PatientPortal client={client} token={login.token} initialLanguage={login.language ?? "en"} patientId={login.patientId ?? ""} initialCaseId={login.caseId} initialComplaint={login.complaint} initialReferralId={login.referralId} /> :
         <ProfessionalPortal client={client} role={login.role} token={login.token} />}
     </div>
   );
@@ -81,8 +112,25 @@ export default function App() {
 
 function LoginPage(props: {
   role: Role; token: string; setRole: (role: Role) => void; setToken: (token: string) => void;
-  onLogin: () => void;
+  onLogin: (login: Login) => void;
 }) {
+  const [name, setName] = useState("");
+  const [age, setAge] = useState("");
+  const [language, setLanguage] = useState<Language>("en");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function continueToPortal() {
+    if (props.role !== "patient") {
+      props.onLogin({ role: props.role, token: props.token.trim() });
+      return;
+    }
+    setBusy(true); setError("");
+    try {
+      const session = await new ApiClient("").createGuestSession(name.trim(), age || null, language);
+      props.onLogin({ role: "patient", token: "", language, patientId: session.patient_id });
+    } catch (caught) { setError(message(caught)); }
+    finally { setBusy(false); }
+  }
   return (
     <main className="login-wrap">
       <div className="demo-banner">Demonstration mode · Synthetic information only</div>
@@ -90,28 +138,52 @@ function LoginPage(props: {
         <div className="brand large">CH<span>AI</span></div>
         <p className="eyebrow">COMMUNITY HEALTH · NIGERIA</p>
         <h1 id="login-heading">Welcome</h1>
-        <p>Choose a demonstration portal. Credentials are configured for local use only.</p>
-        <label htmlFor="role">Portal</label>
-        <select id="role" value={props.role} onChange={(event) => props.setRole(event.target.value as Role)}>
-          <option value="patient">Patient</option>
-          <option value="clinician">Healthcare professional · review</option>
-          <option value="facility">Healthcare professional · facility</option>
-        </select>
-        <label htmlFor="token">Demo access token</label>
-        <input id="token" value={props.token} onChange={(event) => props.setToken(event.target.value)} />
-        <button className="primary full" onClick={props.onLogin}>Continue to demo</button>
+        <p>Demonstration mode · Synthetic information only</p>
+        {props.role === "patient" ? <>
+          <label htmlFor="preferred-name">First name or preferred name (optional)</label>
+          <input id="preferred-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
+          <label htmlFor="age-group">Age</label>
+          <select id="age-group" value={age} onChange={(event) => setAge(event.target.value)}>
+            <option value="">Unknown / prefer not to answer</option><option value="child">Under 13</option>
+            <option value="adolescent">13–17</option><option value="adult">18–64</option><option value="older_adult">65 or older</option>
+          </select>
+          <label htmlFor="preferred-language">Preferred language</label>
+          <select id="preferred-language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+            <option value="en">English</option><option value="pcm">Nigerian Pidgin</option>
+          </select>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="primary full" disabled={busy} onClick={() => void continueToPortal()}>{busy ? "Starting…" : "Continue"}</button>
+          <button className="quiet-button" onClick={() => props.setRole("clinician")}>Healthcare professional sign in</button>
+        </> : <>
+          <label htmlFor="role">Professional portal</label>
+          <select id="role" value={props.role} onChange={(event) => props.setRole(event.target.value as Role)}>
+            <option value="clinician">Healthcare professional · review</option>
+            <option value="facility">Healthcare professional · facility</option>
+          </select>
+          <label htmlFor="token">Professional demo credential</label>
+          <input id="token" value={props.token} onChange={(event) => props.setToken(event.target.value)} />
+          <button className="primary full" onClick={() => void continueToPortal()}>Continue</button>
+          <button className="quiet-button" onClick={() => props.setRole("patient")}>Patient access</button>
+        </>}
       </section>
     </main>
   );
 }
 
-function PatientPortal({ client, token }: { client: ApiClient; token: string }) {
-  const [language, setLanguage] = useState<Language>("en");
-  const [page, setPage] = useState("welcome");
-  const [complaint, setComplaint] = useState("");
+function PatientPortal({ client, token, initialLanguage, patientId, initialCaseId, initialComplaint, initialReferralId }: { client: ApiClient; token: string; initialLanguage: Language; patientId: string; initialCaseId?: string; initialComplaint?: string; initialReferralId?: string }) {
+  const [language] = useState<Language>(initialLanguage);
+  const [page, setPage] = useState(initialReferralId ? "tracking" : initialCaseId ? "summary" : "intake");
+  const [complaint, setComplaint] = useState(initialComplaint ?? "");
   const [transcriptCorrection, setTranscriptCorrection] = useState("");
+  const [asrTranscript, setAsrTranscript] = useState("");
+  const [audioEvidenceId, setAudioEvidenceId] = useState<string | null>(null);
+  const [textEvidenceId, setTextEvidenceId] = useState<string | null>(null);
+  const [uploadedEvidenceIds, setUploadedEvidenceIds] = useState<Array<{ id: string; modality: "audio" | "image" }>>([]);
+  const [correctionEvidenceId, setCorrectionEvidenceId] = useState<string | null>(null);
+  const [bodyEvidenceId, setBodyEvidenceId] = useState<string | null>(null);
   const [uploads, setUploads] = useState<File[]>([]);
-  const [caseId, setCaseId] = useState<string | null>(null);
+  const [bodyRegions, setBodyRegions] = useState<string[]>([]);
+  const [caseId, setCaseId] = useState<string | null>(initialCaseId ?? null);
   const [workflow, setWorkflow] = useState<WorkflowResponse | null>(null);
   const [answers, setAnswers] = useState(["", "", ""]);
   const [assessment, setAssessment] = useState<Record<string, unknown> | null>(null);
@@ -122,59 +194,130 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
   const [notice, setNotice] = useState("");
   const [shareDetails, setShareDetails] = useState(false);
   const [shareLocation, setShareLocation] = useState(false);
-  const t = copy[language];
+  const [syntheticLocation, setSyntheticLocation] = useState(false);
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [locationError, setLocationError] = useState("");
+  const t = patientCopy[language];
+
+  useEffect(() => {
+    if (!initialCaseId) return;
+    void client.assessment(initialCaseId).then(setAssessment).catch((caught) => setError(message(caught)));
+    if (initialReferralId) void client.referral(initialReferralId).then(setReferral).catch((caught) => setError(message(caught)));
+  }, [client, initialCaseId, initialReferralId]);
+  const clarificationQuestions = workflow?.clarification_questions ?? [];
+
+  function questionConcept(question: string): string {
+    const value = question.toLowerCase();
+    if (value.includes("body") || value.includes("where") || value.includes("location")) return "body_location";
+    if (value.includes("happen") || value.includes("cause") || value.includes("before")) return "mechanism";
+    if (value.includes("when") || value.includes("begin") || value.includes("start")) return "onset";
+    if (value.includes("how long") || value.includes("duration")) return "duration";
+    return "other_reported_detail";
+  }
 
   async function submitIntake() {
-    if (!complaint.trim()) return;
     setBusy(true); setError("");
     try {
-      const patient = await client.createPatient(language);
-      const intakeText = complaint.trim() ||
-        "Audio uploaded; transcription is unavailable in this demonstration.";
-      const created = await client.createCase(patient.id, intakeText, language);
-      setCaseId(created.id);
-      const textEvidence = complaint.trim() ? await client.addTextEvidence(created.id, complaint.trim()) : null;
-      const uploadedEvidence: Array<{ id: string; modality: "audio" | "image" }> = [];
-      for (const file of uploads) {
-        const modality = file.type.startsWith("audio/") ? "audio" : "image";
-        const evidence = await client.addUpload(created.id, file, modality);
-        uploadedEvidence.push({ id: evidence.id, modality });
+      let activeCaseId = caseId;
+      let audioId = audioEvidenceId;
+      if (!activeCaseId) {
+        if (!complaint.trim() && uploads.length === 0 && bodyRegions.length === 0) {
+          throw new Error("Tell us what is bothering you, record audio, select a photo, or choose a body area.");
+        }
+        const intakeText = complaint.trim() || "Patient provided audio, photo or body-region evidence.";
+        const created = await client.createCase(patientId, intakeText, language);
+        activeCaseId = created.id;
+        setCaseId(created.id);
+        if (complaint.trim()) {
+          const text = await client.addTextEvidence(created.id, complaint.trim());
+          setTextEvidenceId(text.id);
+        }
+        const evidenceIds: Array<{ id: string; modality: "audio" | "image" }> = [];
+        for (const file of uploads) {
+          const modality = file.type.startsWith("audio/") ? "audio" : "image";
+          const original = await client.addUpload(created.id, file, modality);
+          evidenceIds.push({ id: original.id, modality });
+          if (modality === "audio") {
+            try {
+              const normalized = await normalizeAudioForModels(file);
+              if (normalized !== file) {
+                const modelInput = await client.addUpload(created.id, normalized, "audio");
+                evidenceIds.push({ id: modelInput.id, modality: "audio" });
+                audioId = modelInput.id;
+              } else audioId = original.id;
+            } catch {
+              audioId = original.id;
+            }
+          }
+        }
+        setAudioEvidenceId(audioId);
+        setUploadedEvidenceIds(evidenceIds);
+      }
+      if (audioId && !asrTranscript) {
+        const recognized = await client.transcribe(activeCaseId, audioId);
+        setAsrTranscript(recognized.transcript);
+        setTranscriptCorrection(recognized.transcript);
+        setNotice(recognized.inference === "mock"
+          ? "Mock transcript for automated testing. Review or correct it before continuing."
+          : "Local speech transcript ready. Review it and correct any mistakes before continuing.");
+        return;
       }
       const observations: unknown[] = [];
-      if (complaint.trim() && textEvidence) observations.push({
-        evidence_id: textEvidence.id, modality: "text", observation_type: "patient_reported",
+      if (complaint.trim()) observations.push({
+        evidence_id: textEvidenceId ?? activeCaseId, modality: "text", observation_type: "patient_reported",
         value: complaint.trim(), normalized_concept: "patient_reported", state: "positive",
         supporting_source: complaint.trim(), model_identifier: "patient-entered",
         model_revision: "ui-demo-v1", verification_state: "patient_confirmed",
-        limitations: ["No model inference was run for this demonstration submission."],
+        limitations: ["Original wording is retained as patient-reported evidence."],
       });
       if (transcriptCorrection.trim()) {
-        const audioEvidence = uploadedEvidence.find((item) => item.modality === "audio");
-        if (audioEvidence) observations.push({
-          evidence_id: audioEvidence.id, modality: "audio", observation_type: "patient_corrected_transcript",
+        if (audioId) {
+          let correctionId = correctionEvidenceId;
+          if (!correctionId) {
+            correctionId = (await client.addTextEvidence(activeCaseId, transcriptCorrection.trim())).id;
+            setCorrectionEvidenceId(correctionId);
+          }
+          observations.push({
+          evidence_id: correctionId, modality: "text", observation_type: "patient_corrected_transcript",
           value: transcriptCorrection.trim(), normalized_concept: "patient_corrected_transcript",
           state: "positive", supporting_source: transcriptCorrection.trim(),
           model_identifier: "patient-entered", model_revision: "ui-demo-v1",
           verification_state: "patient_confirmed",
-          limitations: ["Patient-entered transcript correction; no ASR inference."],
-        });
+          limitations: ["Patient confirmed or corrected the retained local ASR transcript."],
+          });
+        }
       }
-      if (observations.length === 0) {
-        const audioEvidence = uploadedEvidence.find((item) => item.modality === "audio");
-        if (!audioEvidence) throw new Error("Add a description or an audio recording to continue.");
+      if (bodyRegions.length) {
+        let evidenceId = bodyEvidenceId;
+        if (!evidenceId) {
+          evidenceId = (await client.addTextEvidence(activeCaseId, `Patient-selected body regions: ${bodyRegions.join(", ")}`)).id;
+          setBodyEvidenceId(evidenceId);
+        }
         observations.push({
-          evidence_id: audioEvidence.id, modality: "audio", observation_type: "transcription_status",
-          value: "Speech transcription is unavailable in this demo.",
-          normalized_concept: "speech_transcription", state: "unavailable",
-          supporting_source: "Audio was saved; no transcript was generated.",
-          model_identifier: "not-run", model_revision: "ui-demo-v1",
-          limitations: ["No speech model was run."],
+          evidence_id: evidenceId, modality: "text", observation_type: "patient_reported_body_region",
+          value: bodyRegions.join(", "), normalized_concept: "body_location", state: "positive",
+          supporting_source: "Patient-selected body regions", model_identifier: "patient-entered",
+          model_revision: "guest-intake-v1", verification_state: "patient_confirmed",
+          limitations: ["Patient-selected location; not a clinical finding."],
         });
       }
-      const result = await client.process(created.id, observations);
+      if (!observations.length) {
+        const imageEvidence = uploadedEvidenceIds.find((item) => item.modality === "image");
+        if (imageEvidence) observations.push({
+          evidence_id: imageEvidence.id, modality: "image", observation_type: "image_processing_requested",
+          value: "Patient supplied a photograph for local visual evidence extraction.",
+          normalized_concept: "image_processing", state: "unknown",
+          supporting_source: "Patient uploaded photograph", model_identifier: "processing-request",
+          model_revision: "local-workflow-v1", limitations: ["Awaiting local visual evidence extraction."],
+        });
+      }
+      const result = await client.process(activeCaseId, observations);
       setWorkflow(result);
       setPage("progress");
-      window.setTimeout(() => setPage("clarification"), 450);
+      const data = await client.assessment(activeCaseId);
+      setAssessment(data);
+      setPage(result.status === "awaiting_clarification" ? "clarification" : "summary");
     } catch (caught) {
       setError(message(caught));
     } finally { setBusy(false); }
@@ -185,14 +328,13 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
     if (!caseId) return;
     setBusy(true); setError("");
     try {
-      const concepts = ["body_location", "mechanism", "onset"];
       const observations: unknown[] = [];
       for (const [index, answer] of answers.entries()) {
         if (!answer.trim()) continue;
         const evidence = await client.addTextEvidence(caseId, answer.trim());
         observations.push({
           evidence_id: evidence.id, modality: "text", observation_type: "patient_clarification",
-          value: answer.trim(), normalized_concept: concepts[index], state: "positive",
+          value: answer.trim(), normalized_concept: questionConcept(clarificationQuestions[index] ?? ""), state: "positive",
           supporting_source: answer.trim(), model_identifier: "patient-entered",
           model_revision: "ui-demo-v1", verification_state: "patient_confirmed",
           limitations: ["Patient-provided clarification; no clinical inference."],
@@ -206,7 +348,7 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
       setWorkflow(result);
       const data = await client.assessment(caseId);
       setAssessment(data);
-      setPage("summary");
+      setPage(result.status === "awaiting_clarification" ? "clarification" : "summary");
     } catch (caught) { setError(message(caught)); }
     finally { setBusy(false); }
   }
@@ -215,7 +357,11 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
     if (!caseId) return;
     setBusy(true); setError("");
     try {
-      await client.saveConsent(caseId);
+      const lat = Number(latitude), lon = Number(longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        throw new Error("Enter a valid latitude and longitude, use your location, or select a point on the map.");
+      }
+      await client.saveConsent(caseId, lat, lon, syntheticLocation);
       setFacilities(await client.searchFacilities(caseId, ["first_aid"]));
       setPage("facilities");
     } catch (caught) { setError(message(caught)); }
@@ -256,62 +402,73 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
       {error && <div className="error" role="alert">{error}</div>}
       {notice && <div className="success" role="status">{notice}</div>}
 
-      {page === "welcome" && <section className="hero panel">
-        <p className="eyebrow">PATIENT PORTAL</p><h1>{t.welcome}</h1>
-        <p>Share what you are experiencing in your own words. A diagnosis is not required.</p>
-        <h2>{t.choose}</h2>
-        <div className="language-grid">
-          <button className={language === "en" ? "language-card selected" : "language-card"}
-            onClick={() => setLanguage("en")}><strong>English</strong><span>Continue in English</span></button>
-          <button className={language === "pcm" ? "language-card selected" : "language-card"}
-            onClick={() => setLanguage("pcm")}><strong>Nigerian Pidgin</strong><span>Make we continue</span></button>
-        </div>
-        <button className="primary" onClick={() => setPage("intake")}>Continue</button>
-      </section>}
-
       {page === "intake" && <section className="panel form-panel">
-        <StepLabel step="01" title={t.intake} />
+        <p className="step-progress" aria-label="Step 1 of 5">Step 1 of 5</p>
+        <h1>{t.welcome}</h1>
         <label htmlFor="complaint">{t.question}</label>
         <textarea id="complaint" rows={6} value={complaint} maxLength={10000}
-          onChange={(event) => setComplaint(event.target.value)} placeholder="Describe it in your own words…" />
-        <div className="field-help">You do not need medical terms or a diagnosis.</div>
+          onChange={(event) => setComplaint(event.target.value)} placeholder={t.placeholder} />
+        <details id="body-selector" className="body-selector">
+          <summary>Show where you feel it (optional)</summary>
+          <p>Select any areas that apply. You can skip this.</p>
+          <fieldset><legend>Front of body</legend>
+            {[
+              "Head", "Face", "Neck", "Left shoulder", "Right shoulder", "Chest", "Abdomen",
+              "Left arm", "Right arm", "Left elbow", "Right elbow", "Left wrist", "Right wrist",
+              "Left hand", "Right hand", "Pelvis", "Left hip", "Right hip", "Left thigh", "Right thigh",
+              "Left knee", "Right knee", "Left lower leg", "Right lower leg", "Left ankle", "Right ankle",
+              "Left foot", "Right foot",
+            ].map((region) => <label className="region-option" key={region}><input type="checkbox" checked={bodyRegions.includes(region)}
+              onChange={(event) => setBodyRegions((current) => event.target.checked ? [...current, region] : current.filter((item) => item !== region))} />{region}</label>)}
+          </fieldset>
+          <fieldset><legend>Back of body</legend>
+            {["Upper back", "Lower back", "Left shoulder blade", "Right shoulder blade"].map((region) =>
+              <label className="region-option" key={region}><input type="checkbox" checked={bodyRegions.includes(region)}
+                onChange={(event) => setBodyRegions((current) => event.target.checked ? [...current, region] : current.filter((item) => item !== region))} />{region}</label>)}
+          </fieldset>
+        </details>
         <AudioRecorder onRecorded={(file) => setUploads((current) => [...current, file])} />
-        <label htmlFor="uploads">Add optional audio or photographs</label>
-        <input id="uploads" type="file" multiple accept="audio/wav,audio/ogg,audio/mpeg,audio/flac,image/jpeg,image/png,image/webp"
-          onChange={(event) => setUploads(Array.from(event.target.files ?? []))} />
-        {uploads.length > 0 && <p className="field-help">{uploads.length} file(s) ready for private upload.</p>}
+        <div className="media-actions">
+          <label className="secondary file-action" htmlFor="camera-photo">Take a photo</label>
+          <input className="visually-hidden" id="camera-photo" type="file" accept="image/*" capture="environment"
+            onChange={(event) => setUploads((current) => [...current, ...Array.from(event.target.files ?? [])])} />
+          <label className="secondary file-action" htmlFor="choose-media">Choose photo or audio</label>
+          <input className="visually-hidden" id="choose-media" type="file" multiple
+            accept="image/jpeg,image/png,image/webp,audio/wav,audio/mp4,audio/x-m4a,audio/webm,audio/ogg,audio/mpeg,audio/flac"
+            onChange={(event) => setUploads((current) => [...current, ...Array.from(event.target.files ?? [])])} />
+        </div>
+        {uploads.length > 0 && <ul className="upload-list">{uploads.map((file, index) => <li key={`${file.name}-${index}`}>
+          {file.type.startsWith("image/") && <ImagePreview file={file} index={index} />}
+          {file.name} <button type="button" className="text-button" onClick={() => setUploads((current) => current.filter((_, i) => i !== index))}>Remove</button>
+        </li>)}</ul>}
         {uploads.some((file) => file.type.startsWith("audio/")) && <label htmlFor="transcript-correction">
-          Optional transcript text or correction
+          {asrTranscript ? "Review and correct the transcript" : "Transcript correction"}
           <textarea id="transcript-correction" rows={3} value={transcriptCorrection}
             onChange={(event) => setTranscriptCorrection(event.target.value)}
-            placeholder="Type what you heard, or correct a transcript you prepared yourself." />
+            placeholder={asrTranscript || "Your transcript will appear here after local speech recognition."} />
         </label>}
-        <p className="subtle">This prototype saves uploads but does not run the speech or vision models from this screen.</p>
-        <button className="primary" disabled={busy || (!complaint.trim() && !uploads.some((file) => file.type.startsWith("audio/")))}
+        <button className="primary" disabled={busy || (!complaint.trim() && uploads.length === 0 && bodyRegions.length === 0)}
           onClick={() => void submitIntake()}>
-          {busy ? "Saving…" : t.submit}
+          {busy ? "Processing…" : asrTranscript ? "Confirm transcript and continue" : t.continue}
         </button>
       </section>}
 
       {page === "progress" && <section className="panel progress-panel" aria-live="polite">
         <div className="spinner" aria-hidden="true" /><StepLabel step="02" title={t.progress} />
-        <p>Saving your patient-reported text and checking which details you chose to provide.</p>
-        <p className="subtle">AI inference is not connected to this demo intake screen. Uploaded media remains marked for processing.</p>
-        <p className="status-pill">Professional review required · urgency unassessed</p>
+        <p>We are reviewing the information you shared. This may take a little while.</p>
       </section>}
 
       {page === "clarification" && <section className="panel form-panel">
         <StepLabel step="03" title={t.clarify} />
         <p>These details help organize your report. Skip any question you cannot answer.</p>
-        {(workflow?.clarification_questions ?? []).map((question) => <p className="question-chip" key={question}>{question}</p>)}
         <form onSubmit={(event) => void submitClarification(event)}>
-          {["Which body part is affected?", "What happened just before it began?", "When did it begin?"]
-            .map((question, index) => <label key={question}>{question}
-              <input value={answers[index]} onChange={(event) => setAnswers((current) => current.map(
-                (answer, answerIndex) => answerIndex === index ? event.target.value : answer,
-              ))} />
+          {clarificationQuestions.map((question, index) => <label key={`${question}-${index}`}>{question}
+              <input value={answers[index] ?? ""} onChange={(event) => setAnswers((current) => {
+                const updated = [...current]; updated[index] = event.target.value; return updated;
+              })} />
             </label>)}
           <p className="subtle">You can correct these answers later. They remain patient-provided statements.</p>
+          <button type="button" className="text-button" onClick={() => setPage("intake")}>Edit your earlier information</button>
           <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save clarification"}</button>
         </form>
       </section>}
@@ -320,35 +477,61 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
         <StepLabel step="04" title={t.summary} />
         <div className="notice-box"><strong>Clinical urgency: Unassessed</strong>
           <p>A healthcare professional must review this case. This app has not made a clinical decision.</p></div>
-        <h2>What you reported</h2><blockquote>{complaint}</blockquote>
-        <h2>Structured patient-reported observations</h2>
+        <h2>Your concerns</h2><blockquote>{complaint || transcriptCorrection || "You shared an audio or photo."}</blockquote>
+        <h2>What we understood</h2>
         {Array.isArray(assessment?.reported_symptoms) && assessment.reported_symptoms.length > 0 ?
           <ul>{assessment.reported_symptoms.map((item, index) => {
             const value = item && typeof item === "object" && "value" in item ? String(item.value) : "";
             return <li key={index}>{value}</li>;
           })}</ul> : <p>Patient-provided details are still being collected.</p>}
-        <h2>Follow-up information</h2>
-        <ul>{answers.map((answer, index) => answer.trim() && <li key={index}>{answer}</li>)}</ul>
-        <h2>Injury categories</h2><p>No injury category has been professionally confirmed.</p>
-        <h2>Visual observations</h2><p>No model-generated visual observations are available in this demo flow.</p>
-        <p className="subtle">Report status: {workflow?.status ?? "saved"}. Uploaded media has not been interpreted.</p>
+        {answers.some((answer) => answer.trim()) && <><h2>Additional information</h2>
+          <ul>{answers.map((answer, index) => answer.trim() && <li key={index}>{answer}</li>)}</ul></>}
+        {(uploads.some((file) => file.type.startsWith("image/")) || (Array.isArray(assessment?.multimodal_observations) && assessment.multimodal_observations.some((item) => item && typeof item === "object" && "modality" in item && item.modality === "image"))) && <><h2>Photo observations</h2>
+          {Array.isArray(assessment?.multimodal_observations) && assessment.multimodal_observations.some((item) => item && typeof item === "object" && "modality" in item && item.modality === "image") ?
+            <><p>These are provisional visible observations, not a diagnosis:</p><ul>{assessment.multimodal_observations.filter((item) => item && typeof item === "object" && "modality" in item && item.modality === "image").map((item, index) => <li key={index}>{"value" in item ? String(item.value) : "Visible observation"}</li>)}</ul></> :
+            <p>No visual observations were produced. The photo does not confirm a diagnosis or show internal injuries.</p>}
+        </>}
+        <p className="subtle">This is not a diagnosis. A healthcare professional must review your information. Urgency has not been assessed.</p>
+        <h2>Next steps</h2><p>You can choose to share this summary with a demonstration facility for a simulated referral.</p>
+        <button className="text-button" onClick={() => setPage("intake")}>Edit your information</button>
         <div className="consent-box">
           <label className="checkbox-label"><input type="checkbox" checked={shareDetails}
             onChange={(event) => setShareDetails(event.target.checked)} />
             I consent to sharing this case with a selected demonstration facility.</label>
           <label className="checkbox-label"><input type="checkbox" checked={shareLocation}
             onChange={(event) => setShareLocation(event.target.checked)} />
-            I consent to using the displayed fictional Lagos location for this demo search.</label>
+            I consent to using this location for nearby facility matching.</label>
         </div>
+        <fieldset className="location-controls"><legend>Choose a location</legend>
+          <button type="button" className="secondary" onClick={() => {
+            setLocationError("");
+            if (!navigator.geolocation) { setLocationError("Location is unavailable in this browser."); return; }
+            navigator.geolocation.getCurrentPosition((position) => {
+              setLatitude(position.coords.latitude.toFixed(6)); setLongitude(position.coords.longitude.toFixed(6));
+            }, () => setLocationError("Location permission was denied or unavailable. Enter a location or select it on the map."),
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+          }}>Use my location</button>
+          <div className="coordinate-fields">
+            <label>Latitude<input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} /></label>
+            <label>Longitude<input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} /></label>
+          </div>
+          <p>Select a point on the map to use it:</p>
+          <LocationPicker latitude={latitude === "" ? null : Number(latitude)} longitude={longitude === "" ? null : Number(longitude)}
+            onPick={(lat, lon) => { setLatitude(lat.toFixed(6)); setLongitude(lon.toFixed(6)); }} />
+          <label className="checkbox-label"><input type="checkbox" checked={syntheticLocation}
+            onChange={(event) => setSyntheticLocation(event.target.checked)} />
+            This is a synthetic demonstration location.</label>
+          {locationError && <p role="alert" className="error">{locationError}</p>}
+        </fieldset>
         <button className="primary" onClick={() => void findFacilities()}
-          disabled={busy || !shareDetails || !shareLocation}>
+          disabled={busy || !shareDetails || !shareLocation || !latitude || !longitude}>
           {busy ? "Finding demo facilities…" : "Find a demonstration facility"}
         </button>
       </section>}
 
       {page === "facilities" && <section className="panel">
         <StepLabel step="05" title={t.facilities} />
-        <p>Using a fictional demonstration point in Lagos. No device location was collected.</p>
+        <p>Facilities are matched to the location you selected. Availability and capabilities may be unknown.</p>
         {facilities.length > 0 && <FacilityMap facilities={facilities} />}
         {facilities.length === 0 ? <div className="empty-state">
           <h2>No fictional facility matches were found</h2>
@@ -361,8 +544,17 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
             `${Math.ceil(facility.route_duration_seconds / 60)} min · ${Math.round((facility.route_distance_meters ?? 0) / 100) / 10} km`}</p>
           <p>Capabilities: {Object.keys(facility.capabilities).length ? JSON.stringify(facility.capabilities) : "unknown"}</p>
           {facility.limitations.map((limitation) => <p className="subtle" key={limitation}>{limitation}</p>)}
-          <button className="primary" onClick={() => void referTo(facility)} disabled={busy}>Create simulated referral</button>
+          <button className="primary" onClick={() => void referTo(facility)}
+            disabled={busy || !["immediate", "urgent"].includes(String(assessment?.clinical_urgency))}>
+            Create simulated referral
+          </button>
         </article>)}
+        {!(["immediate", "urgent"].includes(String(assessment?.clinical_urgency))) && <div className="notice-box">
+          <p>A healthcare professional must confirm urgent or immediate urgency before a simulated referral can be requested. You do not need to wait for an online response to seek care.</p>
+          <button className="secondary" onClick={() => caseId && void client.assessment(caseId).then(setAssessment).catch((caught) => setError(message(caught)))}>
+            Refresh professional review
+          </button>
+        </div>}
         <button className="text-button" onClick={() => setPage("summary")}>Back to summary</button>
       </section>}
 
@@ -381,34 +573,63 @@ function PatientPortal({ client, token }: { client: ApiClient; token: string }) 
   );
 }
 
+function ImagePreview({ file, index }: { file: File; index: number }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return url ? <img className="upload-preview" src={url} alt={`Selected photo ${index + 1}`} /> : null;
+}
+
 function AudioRecorder({ onRecorded }: { onRecorded: (file: File) => void }) {
   const [active, setActive] = useState(false);
   const [error, setError] = useState("");
+  const [duration, setDuration] = useState(0);
+  const [recordingUrl, setRecordingUrl] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+  const startedAt = useRef(0);
   async function start() {
     setError("");
-    if (!navigator.mediaDevices?.getUserMedia || !MediaRecorder.isTypeSupported("audio/ogg;codecs=opus")) {
-      setError("This browser cannot record a supported Ogg file. Use the audio upload field instead.");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Audio recording is unavailable here. You can choose an audio file instead.");
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const media = new MediaRecorder(stream, { mimeType: "audio/ogg;codecs=opus" });
+      streamRef.current = stream;
+      const mimeType = ["audio/mp4", "audio/webm;codecs=opus", "audio/ogg;codecs=opus"]
+        .find((candidate) => MediaRecorder.isTypeSupported(candidate));
+      const media = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const extension = media.mimeType.includes("mp4") ? "m4a" : media.mimeType.includes("ogg") ? "ogg" : "webm";
       recorder.current = media; chunks.current = [];
       media.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };
       media.onstop = () => {
-        const file = new File(chunks.current, "recording.ogg", { type: "audio/ogg" });
-        onRecorded(file); stream.getTracks().forEach((track) => track.stop()); setActive(false);
+        const file = new File(chunks.current, `recording.${extension}`, { type: media.mimeType || "application/octet-stream" });
+        onRecorded(file); setRecordingUrl(URL.createObjectURL(file));
+        stream.getTracks().forEach((track) => track.stop()); streamRef.current = null; setActive(false);
       };
-      media.start(); setActive(true);
-    } catch { setError("Microphone access was unavailable. You can upload an audio file instead."); }
+      media.start(); startedAt.current = Date.now(); setDuration(0); setActive(true);
+    } catch { streamRef.current?.getTracks().forEach((track) => track.stop()); streamRef.current = null; setError("Microphone access was unavailable or denied. You can choose an audio file instead."); }
   }
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => setDuration(Math.floor((Date.now() - startedAt.current) / 1000)), 250);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+  }, [recordingUrl]);
   return <div className="record-row">
     <button className="secondary" type="button" onClick={() => active ? recorder.current?.stop() : void start()}>
       {active ? "Stop recording" : "Record audio"}
     </button>
-    {active && <span aria-live="polite">Recording…</span>}
+    {active && <span aria-live="polite">Recording · {Math.floor(duration / 60)}:{String(duration % 60).padStart(2, "0")}</span>}
+    {recordingUrl && <audio controls src={recordingUrl} aria-label="Recorded audio preview" />}
     {error && <span className="error inline" role="alert">{error}</span>}
   </div>;
 }
@@ -423,6 +644,23 @@ function FacilityMap({ facilities }: { facilities: FacilityMatch[] }) {
         center={[facility.latitude, facility.longitude]} radius={9} pathOptions={{ color: "#176b55", fillOpacity: 0.9 }}>
         <Popup>{facility.name} · {facility.simulated ? "Simulated" : "Reported source"}</Popup>
       </CircleMarker>)}
+    </MapContainer>
+  </div>;
+}
+
+function LocationPicker(props: { latitude: number | null; longitude: number | null; onPick: (latitude: number, longitude: number) => void }) {
+  function ClickToPick() {
+    useMapEvents({ click: (event) => props.onPick(event.latlng.lat, event.latlng.lng) });
+    return null;
+  }
+  const selected = props.latitude !== null && props.longitude !== null;
+  return <div className="map-wrap location-picker" aria-label="Select a facility search location on the map">
+    <MapContainer center={[9.08, 8.67]} zoom={5} scrollWheelZoom={false}>
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <ClickToPick />
+      {selected && <CircleMarker center={[props.latitude as number, props.longitude as number]} radius={9}
+        pathOptions={{ color: "#176b55", fillOpacity: 0.9 }} />}
     </MapContainer>
   </div>;
 }

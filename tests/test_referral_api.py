@@ -3,6 +3,9 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+import httpx
+from app.core.config import Settings, get_settings
+from app.main import app
 from app.models import (
     CaseEvent,
     Facility,
@@ -21,12 +24,17 @@ CLINICIAN = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
 
 
 def make_case(client: TestClient) -> str:
-    patient = client.post("/api/v1/patients", headers=PATIENT,
-                          json={"preferred_language": "en"}).json()
+    patient = client.post(
+        "/api/v1/patients", headers=PATIENT, json={"preferred_language": "en"}
+    ).json()
     response = client.post(
-        "/api/v1/cases", headers=PATIENT,
-        json={"patient_id": patient["id"], "original_patient_complaint": "Synthetic wrist pain",
-              "language": "en"},
+        "/api/v1/cases",
+        headers=PATIENT,
+        json={
+            "patient_id": patient["id"],
+            "original_patient_complaint": "Synthetic wrist pain",
+            "language": "en",
+        },
     )
     assert response.status_code == 201
     return response.json()["id"]
@@ -34,10 +42,16 @@ def make_case(client: TestClient) -> str:
 
 def make_facility(database: Session, *, external_id: str = "synthetic-lagos-demo-001") -> Facility:
     facility = Facility(
-        external_id=external_id, name=f"Fictional {external_id}", facility_type="fictional clinic",
-        latitude=6.5244, longitude=3.3792, address="Synthetic Lagos location",
-        capabilities={"first_aid": "confirmed"}, emergency_services="simulated",
-        availability=FacilityAvailability.UNKNOWN, data_source="synthetic test fixture",
+        external_id=external_id,
+        name=f"Fictional {external_id}",
+        facility_type="fictional clinic",
+        latitude=6.5244,
+        longitude=3.3792,
+        address="Synthetic Lagos location",
+        capabilities={"first_aid": "confirmed"},
+        emergency_services="simulated",
+        availability=FacilityAvailability.UNKNOWN,
+        data_source="synthetic test fixture",
         is_simulated=True,
     )
     database.add(facility)
@@ -47,17 +61,86 @@ def make_facility(database: Session, *, external_id: str = "synthetic-lagos-demo
 
 def create_pending_referral(client: TestClient, case_id: str, facility: Facility) -> str:
     consent = client.post(
-        f"/api/v1/cases/{case_id}/consent", headers=PATIENT,
-        json={"share_case_details": True, "share_synthetic_location": True,
-              "latitude": 6.524, "longitude": 3.379},
+        f"/api/v1/cases/{case_id}/consent",
+        headers=PATIENT,
+        json={
+            "share_case_details": True,
+            "share_location": True,
+            "location_is_synthetic": True,
+            "latitude": 6.524,
+            "longitude": 3.379,
+        },
     )
     assert consent.status_code == 200
+    review = client.post(
+        f"/api/v1/cases/{case_id}/clinical-review",
+        headers=CLINICIAN,
+        json={"clinical_urgency": "urgent", "evidence_ids": []},
+    )
+    assert review.status_code == 200
     response = client.post(
-        f"/api/v1/cases/{case_id}/referrals", headers=PATIENT,
+        f"/api/v1/cases/{case_id}/referrals",
+        headers=PATIENT,
         json={"facility_id": str(facility.id), "idempotency_key": f"test-referral-{case_id}"},
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]
+
+
+def test_unassessed_case_cannot_create_referral(client: TestClient, db_session: Session) -> None:
+    case_id = make_case(client)
+    facility = make_facility(db_session)
+    client.post(
+        f"/api/v1/cases/{case_id}/consent",
+        headers=PATIENT,
+        json={"share_case_details": True},
+    )
+    response = client.post(
+        f"/api/v1/cases/{case_id}/referrals",
+        headers=PATIENT,
+        json={"facility_id": str(facility.id), "idempotency_key": f"unassessed-{case_id}"},
+    )
+    assert response.status_code == 403
+    assert "healthcare professional must confirm" in response.json()["detail"]
+
+
+def test_nonsynthetic_consented_location_never_calls_osrm(
+    client: TestClient, db_session: Session, monkeypatch
+) -> None:
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite+pysqlite:///:memory:", osrm_base_url="https://routing.invalid"
+    )
+    case_id = make_case(client)
+    facility = make_facility(db_session)
+    consent = client.post(
+        f"/api/v1/cases/{case_id}/consent",
+        headers=PATIENT,
+        json={
+            "share_case_details": True,
+            "share_location": True,
+            "location_is_synthetic": False,
+            "latitude": 6.524,
+            "longitude": 3.379,
+        },
+    )
+    assert consent.status_code == 200
+
+    def forbidden_external_request(*_args, **_kwargs):
+        raise AssertionError("actual coordinates must not be sent to OSRM")
+
+    monkeypatch.setattr(httpx, "get", forbidden_external_request)
+    response = client.post(
+        "/api/v1/facilities/search",
+        headers=PATIENT,
+        json={
+            "case_id": case_id,
+            "required_capabilities": ["first_aid"],
+            "requirements_source": "synthetic_scenario",
+        },
+    )
+    assert response.status_code == 200
+    matched = next(item for item in response.json() if item["facility_id"] == str(facility.id))
+    assert matched["route_duration_seconds"] is None
 
 
 def test_consent_referral_acceptance_outbox_and_patient_journey(
@@ -67,15 +150,14 @@ def test_consent_referral_acceptance_outbox_and_patient_journey(
     facility = make_facility(db_session)
     referral_id = create_pending_referral(client, case_id, facility)
     duplicate = client.post(
-        f"/api/v1/cases/{case_id}/referrals", headers=PATIENT,
+        f"/api/v1/cases/{case_id}/referrals",
+        headers=PATIENT,
         json={"facility_id": str(facility.id), "idempotency_key": f"test-referral-{case_id}"},
     )
     assert duplicate.status_code == 201
     assert duplicate.json()["id"] == referral_id
 
-    professional_view = client.get(
-        f"/api/v1/professional/cases/{case_id}", headers=FACILITY
-    )
+    professional_view = client.get(f"/api/v1/professional/cases/{case_id}", headers=FACILITY)
     assert professional_view.status_code == 200
     assert professional_view.json()["reported_complaint"] == "Synthetic wrist pain"
     assert client.get("/api/v1/facility/referrals", headers=FACILITY).json()[0]["id"] == referral_id
@@ -84,9 +166,7 @@ def test_consent_referral_acceptance_outbox_and_patient_journey(
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["status"] == "accepted"
     assert "do not wait" in accepted.json()["emergency_advice"]
-    accepted_again = client.post(
-        f"/api/v1/referrals/{referral_id}/accept", headers=FACILITY
-    )
+    accepted_again = client.post(f"/api/v1/referrals/{referral_id}/accept", headers=FACILITY)
     assert accepted_again.status_code == 200
 
     patient_notifications = client.get("/api/v1/notifications", headers=PATIENT).json()
@@ -94,34 +174,40 @@ def test_consent_referral_acceptance_outbox_and_patient_journey(
     assert all(item["simulated"] is True for item in patient_notifications)
 
     step = client.patch(
-        f"/api/v1/referrals/{referral_id}/journey", headers=PATIENT,
+        f"/api/v1/referrals/{referral_id}/journey",
+        headers=PATIENT,
         json={"journey_status": "en_route"},
     )
     assert step.status_code == 200
     assert step.json()["journey_status"] == "en_route"
     invalid = client.patch(
-        f"/api/v1/referrals/{referral_id}/journey", headers=PATIENT,
+        f"/api/v1/referrals/{referral_id}/journey",
+        headers=PATIENT,
         json={"journey_status": "admitted"},
     )
     assert invalid.status_code == 409
 
     arrived = client.patch(
-        f"/api/v1/referrals/{referral_id}/journey", headers=FACILITY,
+        f"/api/v1/referrals/{referral_id}/journey",
+        headers=FACILITY,
         json={"journey_status": "arrived"},
     )
     assert arrived.status_code == 200
     admitted = client.patch(
-        f"/api/v1/referrals/{referral_id}/journey", headers=FACILITY,
+        f"/api/v1/referrals/{referral_id}/journey",
+        headers=FACILITY,
         json={"journey_status": "admitted"},
     )
     assert admitted.status_code == 200
     receiving = client.patch(
-        f"/api/v1/referrals/{referral_id}/journey", headers=FACILITY,
+        f"/api/v1/referrals/{referral_id}/journey",
+        headers=FACILITY,
         json={"journey_status": "receiving_care"},
     )
     assert receiving.status_code == 200
     completed = client.patch(
-        f"/api/v1/referrals/{referral_id}/journey", headers=FACILITY,
+        f"/api/v1/referrals/{referral_id}/journey",
+        headers=FACILITY,
         json={"journey_status": "completed"},
     )
     assert completed.status_code == 200
@@ -142,17 +228,23 @@ def test_consent_is_required_and_can_be_revoked(client: TestClient, db_session: 
     case_id = make_case(client)
     facility = make_facility(db_session)
     blocked = client.post(
-        f"/api/v1/cases/{case_id}/referrals", headers=PATIENT,
+        f"/api/v1/cases/{case_id}/referrals",
+        headers=PATIENT,
         json={"facility_id": str(facility.id), "idempotency_key": f"no-consent-{case_id}"},
     )
     assert blocked.status_code == 403
-    assert client.post(
-        f"/api/v1/cases/{case_id}/consent", headers=PATIENT,
-        json={"share_case_details": True},
-    ).status_code == 200
+    assert (
+        client.post(
+            f"/api/v1/cases/{case_id}/consent",
+            headers=PATIENT,
+            json={"share_case_details": True},
+        ).status_code
+        == 200
+    )
     assert client.delete(f"/api/v1/cases/{case_id}/consent", headers=PATIENT).status_code == 204
     blocked_again = client.post(
-        f"/api/v1/cases/{case_id}/referrals", headers=PATIENT,
+        f"/api/v1/cases/{case_id}/referrals",
+        headers=PATIENT,
         json={"facility_id": str(facility.id), "idempotency_key": f"revoked-{case_id}"},
     )
     assert blocked_again.status_code == 403
@@ -167,12 +259,13 @@ def test_role_boundaries_facility_scope_and_notification_replay(
     hidden = client.get(f"/api/v1/referrals/{referral_id}", headers=FACILITY)
     assert hidden.status_code == 403
     assert client.get(f"/api/v1/professional/cases/{case_id}", headers=FACILITY).status_code == 403
-    assert client.post(
-        f"/api/v1/referrals/{referral_id}/accept", headers={"Authorization": ""}
-    ).status_code == 401
-    forbidden_accept = client.post(
-        f"/api/v1/referrals/{referral_id}/accept", headers=CLINICIAN
+    assert (
+        client.post(
+            f"/api/v1/referrals/{referral_id}/accept", headers={"Authorization": ""}
+        ).status_code
+        == 401
     )
+    forbidden_accept = client.post(f"/api/v1/referrals/{referral_id}/accept", headers=CLINICIAN)
     assert forbidden_accept.status_code == 403
     patient_stream = client.get("/api/v1/notifications", headers=PATIENT).json()
     assert len(patient_stream) == 0
@@ -188,13 +281,20 @@ def test_clinician_review_creates_only_consented_synthetic_urgent_alerts(
     case_id = make_case(client)
     facility = make_facility(db_session)
     consent = client.post(
-        f"/api/v1/cases/{case_id}/consent", headers=PATIENT,
-        json={"share_case_details": True, "share_synthetic_location": True,
-              "latitude": 6.524, "longitude": 3.379},
+        f"/api/v1/cases/{case_id}/consent",
+        headers=PATIENT,
+        json={
+            "share_case_details": True,
+            "share_location": True,
+            "location_is_synthetic": True,
+            "latitude": 6.524,
+            "longitude": 3.379,
+        },
     )
     assert consent.status_code == 200
     response = client.post(
-        f"/api/v1/cases/{case_id}/clinical-review", headers=CLINICIAN,
+        f"/api/v1/cases/{case_id}/clinical-review",
+        headers=CLINICIAN,
         json={"clinical_urgency": "urgent", "evidence_ids": ["synthetic-evidence-1"]},
     )
     assert response.status_code == 200, response.text

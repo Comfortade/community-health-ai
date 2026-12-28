@@ -100,9 +100,7 @@ class HybridRetriever:
         by_id = {section.section_id: section for section in sections}
         ranked_ids = set(keyword_ranks) | set(vector_ranks)
         scores = {
-            section_id: self._rrf(
-                keyword_ranks.get(section_id), vector_ranks.get(section_id)
-            )
+            section_id: self._rrf(keyword_ranks.get(section_id), vector_ranks.get(section_id))
             for section_id in ranked_ids
         }
         ordered = sorted(ranked_ids, key=lambda section_id: (-scores[section_id], str(section_id)))
@@ -145,9 +143,7 @@ class HybridRetriever:
         if not query_terms:
             return []
         tokenized = {section.section_id: _terms(section.content) for section in sections}
-        document_frequency = Counter(
-            term for terms in tokenized.values() for term in set(terms)
-        )
+        document_frequency = Counter(term for terms in tokenized.values() for term in set(terms))
         scored: list[tuple[float, str, UUID]] = []
         total = len(sections)
         for section in sections:

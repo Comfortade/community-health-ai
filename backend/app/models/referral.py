@@ -33,9 +33,10 @@ class CaseConsent(Base):
     )
     patient_account_id: Mapped[str] = mapped_column(String(100), nullable=False)
     share_case_details: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    share_synthetic_location: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    synthetic_latitude: Mapped[float | None] = mapped_column(nullable=True)
-    synthetic_longitude: Mapped[float | None] = mapped_column(nullable=True)
+    share_location: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    location_is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    latitude: Mapped[float | None] = mapped_column(nullable=True)
+    longitude: Mapped[float | None] = mapped_column(nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -44,9 +45,7 @@ class CaseConsent(Base):
 
 class Referral(Base):
     __tablename__ = "referrals"
-    __table_args__ = (
-        UniqueConstraint("idempotency_key", name="uq_referral_idempotency"),
-    )
+    __table_args__ = (UniqueConstraint("idempotency_key", name="uq_referral_idempotency"),)
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     case_id: Mapped[UUID] = mapped_column(
@@ -56,13 +55,26 @@ class Referral(Base):
         Uuid(as_uuid=True), ForeignKey("facilities.id", ondelete="RESTRICT"), index=True
     )
     status: Mapped[ReferralStatus] = mapped_column(
-        Enum(ReferralStatus, name="referral_status", native_enum=False, create_constraint=True,
-             values_callable=enum_values), nullable=False, default=ReferralStatus.PENDING
+        Enum(
+            ReferralStatus,
+            name="referral_status",
+            native_enum=False,
+            create_constraint=True,
+            values_callable=enum_values,
+        ),
+        nullable=False,
+        default=ReferralStatus.PENDING,
     )
     journey_status: Mapped[PatientJourneyStatus] = mapped_column(
-        Enum(PatientJourneyStatus, name="patient_journey_status", native_enum=False,
-             create_constraint=True, values_callable=enum_values),
-        nullable=False, default=PatientJourneyStatus.AWAITING_REFERRAL,
+        Enum(
+            PatientJourneyStatus,
+            name="patient_journey_status",
+            native_enum=False,
+            create_constraint=True,
+            values_callable=enum_values,
+        ),
+        nullable=False,
+        default=PatientJourneyStatus.AWAITING_REFERRAL,
     )
     idempotency_key: Mapped[str] = mapped_column(String(160), nullable=False)
     created_by: Mapped[str] = mapped_column(String(100), nullable=False)

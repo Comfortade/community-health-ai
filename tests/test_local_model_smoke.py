@@ -228,12 +228,9 @@ def test_native_multilingual_e5_small() -> None:
     vectors = query_result.vectors + passage_result.vectors
     assert all(len(vector) == 384 for vector in vectors)
     assert all(
-        sum(value * value for value in vector) == pytest.approx(1.0, abs=1e-4)
-        for vector in vectors
+        sum(value * value for value in vector) == pytest.approx(1.0, abs=1e-4) for vector in vectors
     )
-    for task, measurement in zip(
-        ("query", "passage"), manager.measurements, strict=True
-    ):
+    for task, measurement in zip(("query", "passage"), manager.measurements, strict=True):
         _print_measurement(f"{E5_MODEL_ID}/{task}", measurement)
     sections = [
         KnowledgeSection(

@@ -18,6 +18,7 @@ from app.models.enums import (
 )
 from app.models.evidence import EvidenceItem
 from app.models.facility import Facility, ProtocolTrace
+from app.models.guest_session import GuestSession
 from app.models.knowledge import KnowledgeSectionRecord, KnowledgeSourceRecord
 from app.models.patient import Patient
 from app.models.patient_case import PatientCase
@@ -35,6 +36,7 @@ __all__ = [
     "EvidenceItem",
     "EvidenceModality",
     "Facility",
+    "GuestSession",
     "KnowledgeSectionRecord",
     "KnowledgeSourceRecord",
     "Patient",

@@ -74,6 +74,23 @@ def test_audio_upload_checks_content_signature(tmp_path) -> None:
     assert (tmp_path / "uploads" / stored.reference).read_bytes() == make_wav()
 
 
+@pytest.mark.parametrize(
+    ("filename", "payload", "media_type"),
+    [
+        ("recording.m4a", b"\x00\x00\x00\x18ftypM4A \x00\x00", "audio/mp4"),
+        ("recording.webm", b"\x1aE\xdf\xa3synthetic", "audio/webm"),
+    ],
+)
+def test_audio_upload_accepts_safari_and_chrome_containers(
+    tmp_path, filename: str, payload: bytes, media_type: str
+) -> None:
+    storage = PrivateFileStorage(tmp_path / "uploads")
+    stored = storage.store_bytes(
+        filename=filename, data=payload, modality=EvidenceModality.AUDIO, max_bytes=1024
+    )
+    assert stored.media_type == media_type
+
+
 def test_upload_rejects_extension_content_mismatch(tmp_path) -> None:
     storage = PrivateFileStorage(tmp_path / "uploads")
 

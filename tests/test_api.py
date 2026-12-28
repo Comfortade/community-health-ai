@@ -56,15 +56,18 @@ def test_status_endpoint_returns_non_sensitive_configuration(client: TestClient)
     assert body["app_name"] == "Community Health AI"
     assert body["version"] == "0.1.0"
     assert body["database_configured"] is True
+    assert body["inference_mode"] == "mock"
     assert "database_url" not in body
 
 
 def test_frontend_cors_is_limited_to_local_vite_origins(client: TestClient) -> None:
     allowed = client.options(
         "/api/v1/status",
-        headers={"Origin": "http://127.0.0.1:5173",
-                 "Access-Control-Request-Method": "POST",
-                 "Access-Control-Request-Headers": "authorization,content-type"},
+        headers={
+            "Origin": "http://127.0.0.1:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
     )
     denied = client.options(
         "/api/v1/status",
@@ -72,6 +75,46 @@ def test_frontend_cors_is_limited_to_local_vite_origins(client: TestClient) -> N
     )
     assert allowed.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
     assert denied.headers.get("access-control-allow-origin") is None
+
+
+def test_guest_session_is_httponly_revocable_and_case_scoped(client: TestClient) -> None:
+    guest = TestClient(client.app)
+    response = guest.post(
+        "/api/v1/guest-sessions",
+        json={"preferred_name": "Ama", "age_group": None, "preferred_language": "pcm"},
+    )
+    assert response.status_code == 201
+    patient_id = response.json()["patient_id"]
+    cookie = response.headers["set-cookie"]
+    assert "httponly" in cookie.lower()
+    assert "samesite=strict" in cookie.lower()
+
+    case = guest.post(
+        "/api/v1/cases",
+        json={
+            "patient_id": patient_id,
+            "original_patient_complaint": "My hand hurts",
+            "language": "pcm",
+            "suspected_injury_categories": [],
+        },
+    )
+    assert case.status_code == 201
+    case_path = f"/api/v1/cases/{case.json()['id']}"
+    assert guest.get(case_path).status_code == 200
+    recovered = guest.get("/api/v1/guest-sessions/current")
+    assert recovered.status_code == 200
+    assert recovered.json()["patient_id"] == patient_id
+    assert recovered.json()["case_id"] == case.json()["id"]
+    assert recovered.json()["complaint"] == "My hand hurts"
+    assert "token" not in recovered.json()
+
+    second = guest.post("/api/v1/guest-sessions", json={"preferred_language": "en"})
+    other = TestClient(client.app)
+    other.cookies.update(second.cookies)
+    assert other.get(case_path).status_code == 404
+
+    assert guest.delete("/api/v1/guest-sessions").status_code == 204
+    assert guest.get(case_path).status_code == 401
 
 
 def test_patient_and_case_creation_add_default_assessment_and_event(

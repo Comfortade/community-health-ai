@@ -77,7 +77,7 @@ trusted instructions and tool control.
 - PostgreSQL/PostGIS/pgvector runs in the ARM64 Compose service. Keep Apple
   Metal inference in the host macOS process; Linux containers do not receive
   the host MLX/GPU runtime.
-- Stages 7–10 remain a research prototype: urgency is assigned only by a
+- Stages 7–11 remain a research prototype: urgency is assigned only by a
   clinician or explicit synthetic fixture. A static facility directory may use
   attributed permitted source data, but live availability/capacity must stay
   unknown unless separately verified; referral and notification behavior stays
@@ -85,19 +85,26 @@ trusted instructions and tool control.
 - The Stage 7 protocol engine intentionally contains no clinical rules. Keep
   rule configuration/version, evidence and override reasons in audit traces.
   Import registry CSV files only after permitted access is confirmed. Facility
-  matching requires location consent and explicitly synthetic location and
-  authorized care requirements. External OSRM requests are limited to demo
-  coordinates; use the routing mock in tests.
+  matching requires explicit location consent and authorized care requirements.
+  Local PostGIS may use a consented coordinate. External OSRM is used only when
+  that location is explicitly marked synthetic; never transmit actual patient
+  coordinates to external routing during tests.
 - Stage 8 demo bearer tokens are local placeholders held in environment settings.
   Keep patient ownership, reviewer role and per-facility scope checks on every
   protected route. SSE replay must use the authenticated recipient scope and
   stable event sequence. Outbox materialization must stay idempotent and local;
   never connect a real delivery provider.
 - The Stage 9 frontend binds only to `127.0.0.1:5173` and calls the local API by
-  default. Preserve its demonstration notice and explicit consent, keep tokens
-  in the current browser session, and state clearly when model inference is
-  unavailable. If Node/npm is missing, implement source and document the build
-  blocker; do not install system-wide software without user approval.
+  default. Patient access uses an opaque, revocable, server-managed HttpOnly
+  guest cookie; never put a patient bearer token in frontend storage or URLs.
+  Professional demo credentials remain role/facility scoped in browser session
+  storage. Preserve the prototype notice and explicit consent.
+- Normal application inference uses approved cached local models. Deterministic
+  mock inference is selected explicitly with `INFERENCE_MODE=mock` for tests or
+  clearly labelled demonstrations. Never silently fall back from local models
+  to mocks. Keep ASR output unconfirmed until patient review and retain the
+  original recording and source IDs. Keep model loads sequential on Apple
+  Silicon and report unavailable Metal/model files as processing failures.
 - Stage 10 browser automation uses synthetic media and data only. Prefer the
   already-installed Google Chrome channel; if a browser binary download is
   needed, request approval first. Keep test servers on loopback. Browser/API
@@ -108,6 +115,11 @@ trusted instructions and tool control.
   attribution, coverage and field review before ingestion. Preserve the clearly
   fictional and simulated facility workflow wherever imported coverage is
   incomplete. Never commit data exports or downloaded datasets by default.
+- Stage 11 adds patient-friendly intake and optional location selection. Use
+  synthetic patient data only. Device coordinates need explicit consent and
+  must stay local; never pass non-synthetic coordinates to OSRM. Pidgin copy is
+  marked for native-speaker review. No autonomous triage or real hospital
+  notifications may be introduced.
 - Update `docs/progress.md` after every meaningful completed task. Update the
   implementation report and plan as implementation changes.
 - Make local Git commits at verified checkpoints. Never push without approval.

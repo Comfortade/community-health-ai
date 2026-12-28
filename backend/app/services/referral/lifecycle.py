@@ -41,15 +41,17 @@ def write_outbox(
     payload: dict,
 ) -> TransactionalOutbox:
     current = database.scalar(
-        select(TransactionalOutbox).where(
-            TransactionalOutbox.idempotency_key == idempotency_key
-        )
+        select(TransactionalOutbox).where(TransactionalOutbox.idempotency_key == idempotency_key)
     )
     if current is not None:
         return current
     record = TransactionalOutbox(
-        case_id=case_id, idempotency_key=idempotency_key, event_type=event_type,
-        recipient_role=recipient_role, recipient_id=recipient_id, payload=payload,
+        case_id=case_id,
+        idempotency_key=idempotency_key,
+        event_type=event_type,
+        recipient_role=recipient_role,
+        recipient_id=recipient_id,
+        payload=payload,
     )
     database.add(record)
     database.flush()
@@ -74,9 +76,12 @@ def materialize_outbox(database: Session, *, limit: int = 100) -> int:
         if notification is None:
             database.add(
                 NotificationRecord(
-                    event_id=record.id, recipient_role=record.recipient_role,
-                    recipient_id=record.recipient_id, event_type=record.event_type,
-                    payload=record.payload, simulated=True,
+                    event_id=record.id,
+                    recipient_role=record.recipient_role,
+                    recipient_id=record.recipient_id,
+                    event_type=record.event_type,
+                    payload=record.payload,
+                    simulated=True,
                 )
             )
         record.attempts += 1
@@ -91,22 +96,24 @@ def create_consent(
     case_id: UUID,
     patient_account_id: str,
     share_case_details: bool,
-    share_synthetic_location: bool,
+    share_location: bool,
+    location_is_synthetic: bool = False,
     latitude: float | None,
     longitude: float | None,
 ) -> CaseConsent:
-    if share_synthetic_location and (latitude is None or longitude is None):
-        raise ValueError("a synthetic location is required when location sharing is enabled")
-    if not share_synthetic_location and (latitude is not None or longitude is not None):
+    if share_location and (latitude is None or longitude is None):
+        raise ValueError("coordinates are required when location sharing is enabled")
+    if not share_location and (latitude is not None or longitude is not None):
         raise ValueError("coordinates cannot be stored without location consent")
     consent = database.scalar(select(CaseConsent).where(CaseConsent.case_id == case_id))
     if consent is None:
         consent = CaseConsent(case_id=case_id, patient_account_id=patient_account_id)
     consent.patient_account_id = patient_account_id
     consent.share_case_details = share_case_details
-    consent.share_synthetic_location = share_synthetic_location
-    consent.synthetic_latitude = latitude
-    consent.synthetic_longitude = longitude
+    consent.share_location = share_location
+    consent.location_is_synthetic = location_is_synthetic
+    consent.latitude = latitude
+    consent.longitude = longitude
     consent.revoked_at = None
     database.add(consent)
     database.flush()
@@ -123,33 +130,46 @@ def create_referral(
 ) -> Referral:
     if not idempotency_key.strip():
         raise ValueError("idempotency key is required")
-    existing = database.scalar(
-        select(Referral).where(Referral.idempotency_key == idempotency_key)
-    )
+    existing = database.scalar(select(Referral).where(Referral.idempotency_key == idempotency_key))
     if existing is not None:
         if existing.case_id != case.id or existing.facility_id != facility.id:
             raise ValueError("idempotency key was already used for a different referral")
         return existing
+    if case.assessment is None or case.assessment.clinical_urgency.value not in {
+        "immediate",
+        "urgent",
+    }:
+        raise PermissionError(
+            "a healthcare professional must confirm urgent or immediate urgency before referral"
+        )
     consent = database.scalar(select(CaseConsent).where(CaseConsent.case_id == case.id))
     if consent is None or consent.revoked_at is not None or not consent.share_case_details:
         raise PermissionError("case-detail sharing consent is required")
     if facility.availability.value == "unavailable":
         raise ValueError("facility is reported unavailable")
     referral = Referral(
-        case_id=case.id, facility_id=facility.id, status=ReferralStatus.PENDING,
+        case_id=case.id,
+        facility_id=facility.id,
+        status=ReferralStatus.PENDING,
         journey_status=PatientJourneyStatus.AWAITING_REFERRAL,
-        idempotency_key=idempotency_key, created_by=actor_id,
+        idempotency_key=idempotency_key,
+        created_by=actor_id,
     )
     database.add(referral)
-    database.add(CaseEvent(case_id=case.id, event_type=CaseEventType.REFERRAL_CREATED,
-                           actor=actor_id))
+    database.add(
+        CaseEvent(case_id=case.id, event_type=CaseEventType.REFERRAL_CREATED, actor=actor_id)
+    )
     database.flush()
     write_outbox(
-        database, case_id=case.id, idempotency_key=f"referral-created:{referral.id}",
-        event_type="referral_pending", recipient_role="facility",
+        database,
+        case_id=case.id,
+        idempotency_key=f"referral-created:{referral.id}",
+        event_type="referral_pending",
+        recipient_role="facility",
         recipient_id=facility.external_id,
         payload={
-            "referral_id": str(referral.id), "demonstration": True,
+            "referral_id": str(referral.id),
+            "demonstration": True,
             "emergency_advice": (
                 "If this may be an emergency, seek emergency care now; "
                 "do not wait for digital acceptance."
@@ -170,9 +190,9 @@ def accept_referral(database: Session, *, referral_id: UUID, facility_id: UUID) 
     if case is None:
         raise LookupError("case not found")
     accepted = database.scalar(
-        select(Referral).where(
-            Referral.case_id == referral.case_id, Referral.status == ReferralStatus.ACCEPTED
-        ).with_for_update()
+        select(Referral)
+        .where(Referral.case_id == referral.case_id, Referral.status == ReferralStatus.ACCEPTED)
+        .with_for_update()
     )
     if accepted is not None and accepted.id != referral.id:
         raise ValueError("another facility already accepted this referral")
@@ -182,16 +202,25 @@ def accept_referral(database: Session, *, referral_id: UUID, facility_id: UUID) 
         raise ValueError("only pending referrals may be accepted")
     referral.status = ReferralStatus.ACCEPTED
     referral.accepted_at = datetime.now(UTC)
-    database.add(CaseEvent(case_id=case.id, event_type=CaseEventType.REFERRAL_ACCEPTED,
-                           actor=f"facility:{facility_id}"))
+    database.add(
+        CaseEvent(
+            case_id=case.id,
+            event_type=CaseEventType.REFERRAL_ACCEPTED,
+            actor=f"facility:{facility_id}",
+        )
+    )
     consent = database.scalar(select(CaseConsent).where(CaseConsent.case_id == case.id))
     if consent and consent.revoked_at is None:
         write_outbox(
-            database, case_id=case.id, idempotency_key=f"accepted-patient:{referral.id}",
-            event_type="referral_accepted", recipient_role="patient",
+            database,
+            case_id=case.id,
+            idempotency_key=f"accepted-patient:{referral.id}",
+            event_type="referral_accepted",
+            recipient_role="patient",
             recipient_id=consent.patient_account_id,
             payload={
-                "referral_id": str(referral.id), "demonstration": True,
+                "referral_id": str(referral.id),
+                "demonstration": True,
                 "emergency_advice": (
                     "If this may be an emergency, seek emergency care now; "
                     "do not wait for digital acceptance."
@@ -209,14 +238,22 @@ def decline_referral(database: Session, *, referral_id: UUID, facility_id: UUID)
     if referral.status is not ReferralStatus.PENDING:
         raise ValueError("only pending referrals may be declined")
     referral.status = ReferralStatus.DECLINED
-    database.add(CaseEvent(case_id=referral.case_id, event_type=CaseEventType.REFERRAL_DECLINED,
-                           actor=f"facility:{facility_id}"))
+    database.add(
+        CaseEvent(
+            case_id=referral.case_id,
+            event_type=CaseEventType.REFERRAL_DECLINED,
+            actor=f"facility:{facility_id}",
+        )
+    )
     consent = database.scalar(select(CaseConsent).where(CaseConsent.case_id == referral.case_id))
     if consent is not None and consent.revoked_at is None:
         write_outbox(
-            database, case_id=referral.case_id,
-            idempotency_key=f"declined:{referral.id}", event_type="referral_declined",
-            recipient_role="patient", recipient_id=consent.patient_account_id,
+            database,
+            case_id=referral.case_id,
+            idempotency_key=f"declined:{referral.id}",
+            event_type="referral_declined",
+            recipient_role="patient",
+            recipient_id=consent.patient_account_id,
             payload={"referral_id": str(referral.id), "demonstration": True},
         )
         materialize_outbox(database)
@@ -231,14 +268,18 @@ def cancel_referral(database: Session, *, referral_id: UUID, actor_id: str) -> R
     if referral.status is not ReferralStatus.PENDING:
         raise ValueError("only pending referrals may be cancelled")
     referral.status = ReferralStatus.CANCELLED
-    database.add(CaseEvent(case_id=referral.case_id, event_type=CaseEventType.STATUS_CHANGED,
-                           actor=actor_id))
+    database.add(
+        CaseEvent(case_id=referral.case_id, event_type=CaseEventType.STATUS_CHANGED, actor=actor_id)
+    )
     facility = database.get(Facility, referral.facility_id)
     if facility is not None:
         write_outbox(
-            database, case_id=referral.case_id,
-            idempotency_key=f"cancelled:{referral.id}", event_type="referral_cancelled",
-            recipient_role="facility", recipient_id=facility.external_id,
+            database,
+            case_id=referral.case_id,
+            idempotency_key=f"cancelled:{referral.id}",
+            event_type="referral_cancelled",
+            recipient_role="facility",
+            recipient_id=facility.external_id,
             payload={"referral_id": str(referral.id), "demonstration": True},
         )
         materialize_outbox(database)
@@ -248,22 +289,33 @@ def cancel_referral(database: Session, *, referral_id: UUID, actor_id: str) -> R
 
 def expire_pending_referrals(database: Session, *, before: datetime) -> int:
     """Expire pending demo referrals older than an explicit UTC cutoff."""
-    rows = list(database.scalars(
-        select(Referral).where(Referral.status == ReferralStatus.PENDING,
-                              Referral.created_at < before).with_for_update(skip_locked=True)
-    ))
+    rows = list(
+        database.scalars(
+            select(Referral)
+            .where(Referral.status == ReferralStatus.PENDING, Referral.created_at < before)
+            .with_for_update(skip_locked=True)
+        )
+    )
     for referral in rows:
         referral.status = ReferralStatus.EXPIRED
-        database.add(CaseEvent(case_id=referral.case_id, event_type=CaseEventType.STATUS_CHANGED,
-                               actor="system:demo-expiry"))
+        database.add(
+            CaseEvent(
+                case_id=referral.case_id,
+                event_type=CaseEventType.STATUS_CHANGED,
+                actor="system:demo-expiry",
+            )
+        )
         consent = database.scalar(
             select(CaseConsent).where(CaseConsent.case_id == referral.case_id)
         )
         if consent is not None and consent.revoked_at is None:
             write_outbox(
-                database, case_id=referral.case_id,
-                idempotency_key=f"expired:{referral.id}", event_type="referral_expired",
-                recipient_role="patient", recipient_id=consent.patient_account_id,
+                database,
+                case_id=referral.case_id,
+                idempotency_key=f"expired:{referral.id}",
+                event_type="referral_expired",
+                recipient_role="patient",
+                recipient_id=consent.patient_account_id,
                 payload={"referral_id": str(referral.id), "demonstration": True},
             )
     materialize_outbox(database)
@@ -289,8 +341,13 @@ def update_journey(
     if referral.status is not ReferralStatus.ACCEPTED:
         raise ValueError("patient journey begins after facility acceptance")
     referral.journey_status = target
-    database.add(CaseEvent(case_id=referral.case_id,
-                           event_type=CaseEventType.PATIENT_JOURNEY_UPDATED, actor=actor_id))
+    database.add(
+        CaseEvent(
+            case_id=referral.case_id,
+            event_type=CaseEventType.PATIENT_JOURNEY_UPDATED,
+            actor=actor_id,
+        )
+    )
     consent = database.scalar(select(CaseConsent).where(CaseConsent.case_id == referral.case_id))
     recipient_role = "facility" if target is PatientJourneyStatus.EN_ROUTE else "patient"
     recipient_id = None
@@ -301,12 +358,17 @@ def update_journey(
         recipient_id = consent.patient_account_id
     if recipient_id is not None:
         write_outbox(
-            database, case_id=referral.case_id,
+            database,
+            case_id=referral.case_id,
             idempotency_key=f"journey:{referral.id}:{target.value}",
-            event_type="patient_journey_updated", recipient_role=recipient_role,
+            event_type="patient_journey_updated",
+            recipient_role=recipient_role,
             recipient_id=recipient_id,
-            payload={"referral_id": str(referral.id), "journey_status": target.value,
-                     "demonstration": True},
+            payload={
+                "referral_id": str(referral.id),
+                "journey_status": target.value,
+                "demonstration": True,
+            },
         )
         materialize_outbox(database)
     database.flush()
@@ -314,7 +376,10 @@ def update_journey(
 
 
 def create_urgent_demo_alerts(
-    database: Session, *, case_id: UUID, urgency: ClinicalUrgency,
+    database: Session,
+    *,
+    case_id: UUID,
+    urgency: ClinicalUrgency,
     facility_ids: list[UUID],
 ) -> int:
     if urgency not in (ClinicalUrgency.IMMEDIATE, ClinicalUrgency.URGENT):
@@ -328,13 +393,18 @@ def create_urgent_demo_alerts(
         if facility is None or not facility.is_simulated:
             continue
         write_outbox(
-            database, case_id=case_id,
+            database,
+            case_id=case_id,
             idempotency_key=f"synthetic-alert:{case_id}:{facility_id}:{urgency.value}",
-            event_type="synthetic_urgent_case_alert", recipient_role="facility",
+            event_type="synthetic_urgent_case_alert",
+            recipient_role="facility",
             recipient_id=facility.external_id,
-            payload={"case_id": str(case_id), "clinical_urgency": urgency.value,
-                     "demonstration": True,
-                     "message": "Simulation only. Patients must not wait for digital acceptance."},
+            payload={
+                "case_id": str(case_id),
+                "clinical_urgency": urgency.value,
+                "demonstration": True,
+                "message": "Simulation only. Patients must not wait for digital acceptance.",
+            },
         )
         count += 1
     materialize_outbox(database)

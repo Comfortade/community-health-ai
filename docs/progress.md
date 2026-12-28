@@ -594,7 +594,7 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
 
 ### Pending tasks
 
-- None within Stage 10. Stage 11 has not been requested. Keep app inspection on
+- Stage 11 is active; see its checkpoint below. Keep app inspection on
   `127.0.0.1:5173` and Swagger at `127.0.0.1:8765/docs`.
 
 ### Files created or modified in Stage 10
@@ -666,3 +666,76 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   source records. All 35,773 remain non-simulated source records with unknown
   availability/capabilities across 24 areas (23 states plus FCT). See
   `docs/facility_data.md` for mapping, attribution and limitations.
+
+## Stage 11 checkpoint — patient-centered redesign
+
+### Completed
+
+- Added opaque, revocable, expiring guest sessions, `HttpOnly`/`SameSite=Strict`
+  cookies, server-side digest storage, case ownership, optional name/age/language,
+  and recovery of the current guest and latest case after reload.
+- Reworked the patient welcome/intake, moved English/Pidgin copy into a separate
+  resource, added accessible front/back body-region groups with laterality,
+  separate photo actions, multiple photo preview/removal and responsive controls.
+- Added codec detection, microphone error handling and cleanup, duration/playback,
+  browser-side 16 kHz mono WAV conversion that retains original upload, patient
+  ASR review/correction and local ASR/Qwen/MedGemma API wiring with no mock
+  fallback. Explicit mock mode is identified in API status and the portal.
+- Added separately consented device/manual/map location choice. PostGIS search
+  accepts a consented point; OSRM is called only for explicitly synthetic
+  locations. Generic clarification no longer demands an injury mechanism.
+- No dependencies installed or models downloaded.
+
+### Currently active task
+
+- Stage 11 implementation is in place. Required browser/PostgreSQL/Metal
+  verification and any resulting fixes remain blocked by this sandbox.
+
+### Pending tasks
+
+- Finish acceptance: native-speaker Pidgin review and complete screen copy, body
+  illustration, actual inference on all five approved models, real Safari
+  microphone/camera behavior, PostgreSQL migration/drift/integration, desktop and
+  mobile Playwright journey with screenshots, and dashboard refinements if those
+  browser checks identify gaps.
+
+### Files created or modified
+
+- Added guest-session model/migration, local inference service, patient
+  translations and revised Playwright journeys. Updated guest auth, status,
+  consent/location schema and routing, audio storage validation, workflow mode,
+  frontend API/UI/styles, tests, `.env.example`, `AGENTS.md`, README, architecture,
+  implementation plan/report and progress.
+
+### Dependencies installed / models downloaded
+
+- None. Existing uv/npm environments and approved model caches were reused.
+
+### Tests passed or failed
+
+- Full suite: 87 passed, 11 optional skips. Ruff and `uv lock --check` passed;
+  frontend TypeScript build passed, and Playwright listed all six desktop/mobile
+  cases. Focused Stage 11 migration advanced a SQLite
+  schema stamped at `0e6d1e2a6f34` to `4adac6110e21`.
+- Explicit local-mode missing-model test returned 503, left case intake state
+  intact, and verified no mock fallback.
+- Native Qwen smoke attempt failed before inference because `mlx.core` reported
+  no Metal device in the sandbox. No model output was produced.
+- PostgreSQL migration could not connect to `127.0.0.1:5432` (`Operation not
+  permitted`). Uvicorn could not bind `127.0.0.1:8765` (`operation not
+  permitted`), so browser tests did not run and app servers are not running.
+  No privilege escalation or macOS security change was attempted.
+
+### Blockers
+
+- Normal local access is needed for loopback servers, local PostgreSQL/PostGIS,
+  Chrome process control and Metal inference. Safari device checks also require
+  manual testing. No extra privilege was requested.
+
+### Exact next action
+
+- After approval for normal local execution outside these sandbox restrictions,
+  apply/check the Stage 11 PostgreSQL migration, run desktop/mobile Playwright
+  in explicit mock mode, leave API/Vite on loopback, and separately execute the
+  cached approved models in the Metal-enabled host. Until approved, do not retry
+  blocked operations or request privilege automatically.

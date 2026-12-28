@@ -48,11 +48,7 @@ def test_postgresql_schema_ddl_uses_uuid_json_and_foreign_keys() -> None:
 
 @pytest.mark.postgresql
 def test_knowledge_schema_uses_fixed_384_vector() -> None:
-    ddl = str(
-        CreateTable(KnowledgeSectionRecord.__table__).compile(
-            dialect=postgresql.dialect()
-        )
-    )
+    ddl = str(CreateTable(KnowledgeSectionRecord.__table__).compile(dialect=postgresql.dialect()))
     assert "VECTOR(384)" in ddl
 
 
@@ -89,19 +85,21 @@ def test_live_postgis_pgvector_and_constraints() -> None:
                 ).all()
             )
             assert {"postgis", "vector"} <= set(extensions)
-            spatial_order = connection.execute(
-                text(
-                    "WITH places(id, point) AS (VALUES "
-                    "(1, ST_SetSRID(ST_MakePoint(0.01,0.01),4326)::geography), "
-                    "(2, ST_SetSRID(ST_MakePoint(4,4),4326)::geography)) "
-                    "SELECT id FROM places ORDER BY "
-                    "ST_Distance(point, ST_SetSRID(ST_MakePoint(0,0),4326)::geography)"
+            spatial_order = (
+                connection.execute(
+                    text(
+                        "WITH places(id, point) AS (VALUES "
+                        "(1, ST_SetSRID(ST_MakePoint(0.01,0.01),4326)::geography), "
+                        "(2, ST_SetSRID(ST_MakePoint(4,4),4326)::geography)) "
+                        "SELECT id FROM places ORDER BY "
+                        "ST_Distance(point, ST_SetSRID(ST_MakePoint(0,0),4326)::geography)"
+                    )
                 )
-            ).scalars().all()
-            assert spatial_order == [1, 2]
-            vector_dims = connection.scalar(
-                text("SELECT vector_dims('[1,0,0]'::vector)")
+                .scalars()
+                .all()
             )
+            assert spatial_order == [1, 2]
+            vector_dims = connection.scalar(text("SELECT vector_dims('[1,0,0]'::vector)"))
             assert vector_dims == 3
     finally:
         engine.dispose()
@@ -192,24 +190,46 @@ def test_facility_matching_uses_live_postgis_radius() -> None:
     marker = f"synthetic-postgis-{uuid4()}"
     try:
         with Session(engine) as session:
-            session.add_all([
-                Facility(external_id=f"{marker}-near", name="Fictional near clinic",
-                         facility_type="clinic", latitude=6.5244, longitude=3.3792,
-                         address="synthetic", capabilities={"first_aid": "confirmed"},
-                         emergency_services="simulated", availability=FacilityAvailability.UNKNOWN,
-                         data_source="synthetic fixture", is_simulated=True),
-                Facility(external_id=f"{marker}-far", name="Fictional distant clinic",
-                         facility_type="clinic", latitude=7.5, longitude=4.5,
-                         address="synthetic", capabilities={"first_aid": "confirmed"},
-                         emergency_services="simulated",
-                         availability=FacilityAvailability.AVAILABLE,
-                         data_source="synthetic fixture", is_simulated=True),
-            ])
+            session.add_all(
+                [
+                    Facility(
+                        external_id=f"{marker}-near",
+                        name="Fictional near clinic",
+                        facility_type="clinic",
+                        latitude=6.5244,
+                        longitude=3.3792,
+                        address="synthetic",
+                        capabilities={"first_aid": "confirmed"},
+                        emergency_services="simulated",
+                        availability=FacilityAvailability.UNKNOWN,
+                        data_source="synthetic fixture",
+                        is_simulated=True,
+                    ),
+                    Facility(
+                        external_id=f"{marker}-far",
+                        name="Fictional distant clinic",
+                        facility_type="clinic",
+                        latitude=7.5,
+                        longitude=4.5,
+                        address="synthetic",
+                        capabilities={"first_aid": "confirmed"},
+                        emergency_services="simulated",
+                        availability=FacilityAvailability.AVAILABLE,
+                        data_source="synthetic fixture",
+                        is_simulated=True,
+                    ),
+                ]
+            )
             session.commit()
             matches = match_facilities(
-                session, origin=(3.379, 6.524), required_capabilities={"first_aid"},
-                consented=True, synthetic_location=True, requirements_authorized=True,
-                router=MockRouter(), radius_meters=5_000,
+                session,
+                origin=(3.379, 6.524),
+                required_capabilities={"first_aid"},
+                consented=True,
+                synthetic_location=True,
+                requirements_authorized=True,
+                router=MockRouter(),
+                radius_meters=5_000,
             )
             matched_ids = {match.facility.external_id for match in matches}
             assert f"{marker}-near" in matched_ids
@@ -231,34 +251,71 @@ def test_concurrent_referral_acceptance_has_one_winner() -> None:
     case_id = uuid4()
     try:
         with Session(engine) as session:
-            patient = Patient(anonymized_demo_identifier=marker, demo_account_id="patient-demo",
-                              preferred_language="en")
+            patient = Patient(
+                anonymized_demo_identifier=marker,
+                demo_account_id="patient-demo",
+                preferred_language="en",
+            )
             session.add(patient)
             session.flush()
-            case = PatientCase(id=case_id, patient_id=patient.id,
-                               original_patient_complaint="Synthetic concurrency fixture",
-                               language="en")
+            case = PatientCase(
+                id=case_id,
+                patient_id=patient.id,
+                original_patient_complaint="Synthetic concurrency fixture",
+                language="en",
+            )
             first_facility = Facility(
-                external_id=f"{marker}-a", name="Fictional concurrency A", facility_type="clinic",
-                latitude=6.5, longitude=3.4, address="synthetic", capabilities={},
-                emergency_services="simulated", availability=FacilityAvailability.UNKNOWN,
-                data_source="synthetic fixture", is_simulated=True,
+                external_id=f"{marker}-a",
+                name="Fictional concurrency A",
+                facility_type="clinic",
+                latitude=6.5,
+                longitude=3.4,
+                address="synthetic",
+                capabilities={},
+                emergency_services="simulated",
+                availability=FacilityAvailability.UNKNOWN,
+                data_source="synthetic fixture",
+                is_simulated=True,
             )
             second_facility = Facility(
-                external_id=f"{marker}-b", name="Fictional concurrency B", facility_type="clinic",
-                latitude=6.51, longitude=3.41, address="synthetic", capabilities={},
-                emergency_services="simulated", availability=FacilityAvailability.UNKNOWN,
-                data_source="synthetic fixture", is_simulated=True,
+                external_id=f"{marker}-b",
+                name="Fictional concurrency B",
+                facility_type="clinic",
+                latitude=6.51,
+                longitude=3.41,
+                address="synthetic",
+                capabilities={},
+                emergency_services="simulated",
+                availability=FacilityAvailability.UNKNOWN,
+                data_source="synthetic fixture",
+                is_simulated=True,
             )
             session.add_all([case, first_facility, second_facility])
             session.flush()
-            session.add(CaseConsent(case_id=case.id, patient_account_id="patient-demo",
-                                    share_case_details=True, share_synthetic_location=True,
-                                    synthetic_latitude=6.5, synthetic_longitude=3.4))
-            first = create_referral(session, case=case, facility=first_facility,
-                                    actor_id="patient-demo", idempotency_key=f"{marker}-r1")
-            second = create_referral(session, case=case, facility=second_facility,
-                                     actor_id="patient-demo", idempotency_key=f"{marker}-r2")
+            session.add(
+                CaseConsent(
+                    case_id=case.id,
+                    patient_account_id="patient-demo",
+                    share_case_details=True,
+                    share_location=True,
+                    latitude=6.5,
+                    longitude=3.4,
+                )
+            )
+            first = create_referral(
+                session,
+                case=case,
+                facility=first_facility,
+                actor_id="patient-demo",
+                idempotency_key=f"{marker}-r1",
+            )
+            second = create_referral(
+                session,
+                case=case,
+                facility=second_facility,
+                actor_id="patient-demo",
+                idempotency_key=f"{marker}-r2",
+            )
             first_id, second_id = first.id, second.id
             first_facility_id, second_facility_id = first_facility.id, second_facility.id
             session.commit()
@@ -273,8 +330,9 @@ def test_concurrent_referral_acceptance_has_one_winner() -> None:
                 return False
 
         with ThreadPoolExecutor(max_workers=2) as workers:
-            results = list(workers.map(accept, [first_id, second_id],
-                                       [first_facility_id, second_facility_id]))
+            results = list(
+                workers.map(accept, [first_id, second_id], [first_facility_id, second_facility_id])
+            )
         assert sum(results) == 1
         with Session(engine) as session:
             accepted = session.query(Referral).filter_by(case_id=case_id, status="accepted").count()
@@ -299,19 +357,31 @@ def test_sse_last_event_id_recovers_only_later_scoped_events(monkeypatch) -> Non
     try:
         with Session(engine) as session:
             before = NotificationRecord(
-                event_id=uuid4(), recipient_role="patient", recipient_id="patient-demo",
-                event_type=event_key, payload={"demonstration": True}, simulated=True,
+                event_id=uuid4(),
+                recipient_role="patient",
+                recipient_id="patient-demo",
+                event_type=event_key,
+                payload={"demonstration": True},
+                simulated=True,
             )
             session.add(before)
             session.flush()
             cursor = before.sequence
             after = NotificationRecord(
-                event_id=uuid4(), recipient_role="patient", recipient_id="patient-demo",
-                event_type=event_key, payload={"event": "after-cursor"}, simulated=True,
+                event_id=uuid4(),
+                recipient_role="patient",
+                recipient_id="patient-demo",
+                event_type=event_key,
+                payload={"event": "after-cursor"},
+                simulated=True,
             )
             other_scope = NotificationRecord(
-                event_id=uuid4(), recipient_role="facility", recipient_id="other-demo-facility",
-                event_type=event_key, payload={"event": "must-not-leak"}, simulated=True,
+                event_id=uuid4(),
+                recipient_role="facility",
+                recipient_id="other-demo-facility",
+                event_type=event_key,
+                payload={"event": "must-not-leak"},
+                simulated=True,
             )
             session.add_all([after, other_scope])
             session.flush()
@@ -319,6 +389,7 @@ def test_sse_last_event_id_recovers_only_later_scoped_events(monkeypatch) -> Non
             session.commit()
 
         response = notification_events(DemoPrincipal("patient-demo", "patient"), str(cursor))
+
         async def read_first_event() -> bytes:
             return await anext(response.body_iterator)
 

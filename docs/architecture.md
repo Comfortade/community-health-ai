@@ -68,8 +68,37 @@ exposes no Metal device. Model outputs are evidence for review, not diagnoses.
 The API layer validates requests and invokes services. Services own domain behavior
 and depend on provider adapters and persistence interfaces, not specific model
 vendors. The database session is request-scoped and configured from environment
-settings. The API status endpoint reports only whether a database URL is configured;
-it does not expose credentials or require a live database to answer health checks.
+settings. The API status endpoint reports whether a database URL is configured
+and whether inference is in local or explicit mock mode; it does not expose
+credentials or require a live database to answer health checks.
+
+## Stage 11 patient access and inference details
+
+Patient access is account-free. A guest session cookie carries a cryptographically
+random opaque value, is `HttpOnly` and `SameSite=Strict`, expires after a
+configurable interval, and is revocable. PostgreSQL stores only its SHA-256
+digest. Case ownership checks bind the session to the guest patient. The API can
+recover the current patient and most recent case after browser reload. Patient
+tokens are never sent in a URL or stored by JavaScript. Professional demo login
+remains separate and role/facility scoped.
+
+`INFERENCE_MODE=local` is the application default. Audio is preserved as uploaded
+and a browser-decoded 16 kHz mono WAV copy is stored for approved ASR. The raw
+local ASR transcript is saved as unconfirmed; patient confirmation/correction is
+separate text evidence. Qwen processes text evidence and MedGemma returns visible
+image characteristics only. Providers unload serially. Missing runtime, model
+files, invalid audio or inference timeout returns a processing error and does
+not produce a mock result. Tests can explicitly set `INFERENCE_MODE=mock`; the
+status response and portal banner identify this mode. E5 remains available to
+the retrieval provider, but no authoritative guidance corpus has been ingested,
+so patient assessment does not claim E5-backed clinical retrieval.
+
+Facility location sharing is explicit and separate from case-detail sharing.
+PostGIS searches with a consented coordinate. OSRM is used only for a coordinate
+explicitly marked synthetic; a non-synthetic location gets no external route
+request. Facility capacity and availability remain unknown unless sourced and
+verified. The optional body selector records patient-reported locations with
+laterality and can be skipped.
 
 ## Stage 2 implementation detail
 

@@ -82,6 +82,15 @@ The Vite app binds to `http://127.0.0.1:5173` and calls the API at
 address. Validate the production bundle with `npm run build`. Never expose the
 development server publicly.
 
+Patient access starts at an account-free welcome screen. The backend issues a
+revocable, expiring HttpOnly guest-session cookie and restores the current
+patient and most recent case after a browser reload. The frontend never asks
+patients for or stores a patient token. Professional demo login remains separate
+and facility scoped. Normal API inference uses `INFERENCE_MODE=local` and the
+approved cached models. If models or Metal are unavailable, processing returns
+an error; it never silently uses mocks. `INFERENCE_MODE=mock` is for
+deterministic tests and is shown in the portal banner.
+
 For repeatable end-to-end tests, keep the API and Vite running on those loopback
 ports, seed the fictional facilities, then run:
 
@@ -115,7 +124,8 @@ PYTHONPATH=backend DATABASE_URL=sqlite+pysqlite:///./.tools/browser-e2e.sqlite \
 ```
 
 Run `npm run dev -- --host 127.0.0.1 --port 5173` in `frontend` in a second
-shell, then `npm run test:e2e`. Demo tokens are local synthetic placeholders.
+shell, then `npm run test:e2e`. Professional demo credentials are local synthetic
+placeholders; patients use guest access.
 
 ## Stage 7: urgency and facility matching foundation
 
@@ -150,29 +160,31 @@ import into the local database after migrations, run
 ## Stage 8: simulated referral and notifications
 
 Run `scripts/seed_demo_facilities.py` after database migrations to add fictional
-facilities. Local demo bearer credentials are configurable with
-`DEMO_PATIENT_TOKEN` and `DEMO_PROFESSIONAL_ACCOUNTS` in `.env`; the example
+facilities. Local professional demo bearer credentials are configurable with
+`DEMO_PROFESSIONAL_ACCOUNTS` in `.env`; the example
 values are public demo placeholders and must not be used as production secrets.
-The default patient token is `REMOVED_STATIC_DEMO_CREDENTIAL`, the clinician reviewer
-token is `REMOVED_STATIC_DEMO_CREDENTIAL`, and the first facility token is
+The clinician reviewer token is `REMOVED_STATIC_DEMO_CREDENTIAL`, and the first facility token is
 `REMOVED_STATIC_DEMO_CREDENTIAL`.
 
-Consent is required before sharing case details or a synthetic location. The
+Consent is required before sharing case details or a location. PostGIS matching
+uses only an explicitly consented coordinate. OSRM receives only coordinates
+marked synthetic; actual coordinates do not go to external routing. The
 API exposes `POST /api/v1/facilities/search`, consent create/revoke, referral
 create/read/accept/decline/cancel, patient journey updates, clinician review,
 facility referral inbox, professional case detail, and scoped notification
 list/SSE endpoints. Referral and journey state are separate. All notification
 records are simulated. A clinician-confirmed `immediate` or `urgent` case can
 produce locally persisted simulated alerts to matched facility records after
-case-detail and synthetic-location consent. These alerts are not sent to GRID3
+case-detail and location consent. These alerts are not sent to GRID3
 facilities or any external person. The alert tells recipients that it is a
 simulation and patients should not wait for digital acceptance.
 
-Use the patient token for patient intake and referral actions, the clinician
-review token for urgency confirmation, and a facility token only for that
-facility’s pending cases and milestones. SSE clients send `Last-Event-ID` to
-resume from a prior integer event sequence. There is no production identity,
-session service, real hospital dispatch or external notification provider.
+Use guest access for patient intake and referral actions, the clinician review
+token for urgency confirmation, and a facility token only for that facility’s
+pending cases and milestones. SSE clients send `Last-Event-ID` to resume from a
+prior integer event sequence. Professional credentials remain local demo
+credentials, not production identity. There is no real hospital dispatch or
+external notification provider.
 
 Patient and case creation accept JSON. Evidence creation accepts multipart form
 data: use `modality=text` with a `content` field, or `modality=audio`/`image` with
@@ -267,13 +279,15 @@ and do not run these models.
 
 ## Current scope and limitations
 
-Stages 1–9 provide the backend, approved model adapters, workflow, responsive
+Stages 1–10 provide the backend, approved model adapters, workflow, responsive
 patient/clinician/facility portals, PostGIS/pgvector storage and simulated
-referral lifecycle. Stage 10 verifies desktop/mobile browser journeys, SSE,
-authorization boundaries, native multimodal inference, CI and Compose. Urgency
-remains unassessed unless set by a clinician in this synthetic demo. Demo tokens
-are not production identity. No real hospital contact, emergency dispatch,
-paid API or public deployment is included. Use synthetic patient information.
+referral lifecycle, plus full-stack checks. Stage 11 adds guest sessions,
+patient-focused intake, audio normalization, local inference wiring, consented
+location options and case recovery. Browser, PostgreSQL and Metal verification
+for Stage 11 is still outstanding because this sandbox cannot bind loopback or
+access Metal/PostgreSQL. Urgency remains unassessed unless set by a clinician in
+this synthetic demo. No real hospital contact, emergency dispatch, paid API or
+public deployment is included. Use synthetic patient information.
 
 ## Development recovery
 

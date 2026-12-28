@@ -3,6 +3,7 @@
 from collections.abc import Generator
 
 import pytest
+from app.core.config import Settings, get_settings
 from app.db.session import Base, get_db
 from app.main import app
 from fastapi.testclient import TestClient
@@ -41,6 +42,9 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
         yield db_session
 
     app.dependency_overrides[get_db] = override_database
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock"
+    )
     headers = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
     with TestClient(app, headers=headers) as test_client:
         yield test_client

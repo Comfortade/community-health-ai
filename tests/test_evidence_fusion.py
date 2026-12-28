@@ -50,15 +50,13 @@ def observation(
     ],
 )
 def test_fusion_preserves_all_modalities_and_source_ids(modalities) -> None:
-    observations = [
-        observation(modality, "body_location", "right hand") for modality in modalities
-    ]
+    observations = [observation(modality, "body_location", "right hand") for modality in modalities]
 
     result = EvidenceFusionService().fuse(observations)
 
     assert [item.modality for item in result.observations] == list(modalities)
     assert result.source_evidence_ids == [item.evidence_id for item in observations]
-    assert result.missing_information == ["mechanism", "onset"]
+    assert result.missing_information == ["onset"]
 
 
 def test_aliases_normalize_without_dropping_complementary_observations() -> None:
@@ -134,7 +132,7 @@ def test_no_observations_means_missing_information_not_negative_evidence() -> No
     result = EvidenceFusionService().fuse([])
 
     assert result.observations == []
-    assert result.missing_information == ["body_location", "mechanism", "onset"]
+    assert result.missing_information == ["body_location", "onset"]
     assert result.conflicts == []
 
 

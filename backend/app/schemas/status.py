@@ -19,3 +19,4 @@ class StatusResponse(BaseModel):
     environment: str
     version: str
     database_configured: bool
+    inference_mode: Literal["local", "mock"]

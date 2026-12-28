@@ -102,7 +102,6 @@ class EvidenceFusionService:
 
     REQUIRED_INFORMATION = (
         ("body_location", "Which body part is affected?"),
-        ("mechanism", "What happened immediately before the problem began?"),
         ("onset", "When did this begin?"),
     )
     CONCEPT_ALIASES = {

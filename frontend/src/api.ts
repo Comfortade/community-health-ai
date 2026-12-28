@@ -21,11 +21,11 @@ export class ApiClient {
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${this.token}`);
+    if (this.token) headers.set("Authorization", `Bearer ${this.token}`);
     if (init.body && !(init.body instanceof FormData)) {
       headers.set("Content-Type", "application/json");
     }
-    const response = await fetch(`${baseUrl}${path}`, { ...init, headers });
+    const response = await fetch(`${baseUrl}${path}`, { ...init, headers, credentials: "include" });
     if (!response.ok) {
       const body = await response.json().catch(() => ({ detail: response.statusText }));
       throw new ApiError(body.detail ?? "The request could not be completed.", response.status);
@@ -38,11 +38,33 @@ export class ApiClient {
     return this.request<{ status: string }>("/health");
   }
 
+  status() {
+    return this.request<{ inference_mode: "local" | "mock" }>("/api/v1/status");
+  }
+
   createPatient(language: "en" | "pcm") {
     return this.request<{ id: string }>("/api/v1/patients", {
       method: "POST",
       body: JSON.stringify({ preferred_language: language, age_group: "adult" }),
     });
+  }
+
+  createGuestSession(preferredName: string, ageGroup: string | null, language: "en" | "pcm") {
+    return this.request<{ patient_id: string; expires_at: string }>("/api/v1/guest-sessions", {
+      method: "POST",
+      body: JSON.stringify({ preferred_name: preferredName || null, age_group: ageGroup, preferred_language: language }),
+    });
+  }
+
+  revokeGuestSession() {
+    return this.request<void>("/api/v1/guest-sessions", { method: "DELETE" });
+  }
+
+  currentGuestSession() {
+    return this.request<{
+      patient_id: string; preferred_language: "en" | "pcm"; case_id: string | null;
+      complaint: string | null; referral_id: string | null;
+    }>("/api/v1/guest-sessions/current");
   }
 
   createCase(patientId: string, complaint: string, language: "en" | "pcm") {
@@ -71,6 +93,12 @@ export class ApiClient {
     return this.request(`/api/v1/cases/${caseId}/evidence`, { method: "POST", body: data });
   }
 
+  transcribe(caseId: string, evidenceId: string) {
+    return this.request<{ transcript: string; language: "en" | "pcm"; inference: string; evidence_id: string }>(
+      `/api/v1/cases/${caseId}/evidence/${evidenceId}/transcript`, { method: "POST" },
+    );
+  }
+
   process(caseId: string, observations: unknown[]) {
     return this.request<WorkflowResponse>(`/api/v1/cases/${caseId}/process`, {
       method: "POST",
@@ -89,14 +117,15 @@ export class ApiClient {
     return this.request<Record<string, unknown>>(`/api/v1/cases/${caseId}/assessment`);
   }
 
-  saveConsent(caseId: string) {
+  saveConsent(caseId: string, latitude: number, longitude: number, locationIsSynthetic: boolean) {
     return this.request(`/api/v1/cases/${caseId}/consent`, {
       method: "POST",
       body: JSON.stringify({
         share_case_details: true,
-        share_synthetic_location: true,
-        latitude: 6.5244,
-        longitude: 3.3792,
+        share_location: true,
+        location_is_synthetic: locationIsSynthetic,
+        latitude,
+        longitude,
       }),
     });
   }
@@ -156,7 +185,7 @@ export class ApiClient {
 
   async evidenceBlob(evidenceId: string): Promise<Blob> {
     const response = await fetch(`${baseUrl}/api/v1/evidence/${evidenceId}/content`, {
-      headers: { Authorization: `Bearer ${this.token}` },
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {}, credentials: "include",
     });
     if (!response.ok) throw new ApiError("The private upload could not be opened.", response.status);
     return response.blob();
@@ -179,8 +208,10 @@ export function openNotificationStream(
     let cursor = Number(sessionStorage.getItem(cursorKey) ?? "0");
     while (!controller.signal.aborted) {
       try {
+        const eventHeaders: Record<string, string> = { "Last-Event-ID": String(cursor) };
+        if (token) eventHeaders.Authorization = `Bearer ${token}`;
         const response = await fetch(`${baseUrl}/api/v1/notifications/events`, {
-          headers: { Authorization: `Bearer ${token}`, "Last-Event-ID": String(cursor) },
+          headers: eventHeaders, credentials: "include",
           signal: controller.signal,
         });
         if (!response.ok || !response.body) throw new Error("Notification stream unavailable");
