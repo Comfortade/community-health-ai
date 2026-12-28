@@ -18,8 +18,15 @@ from app.services.multimodal.adapters import (
     LocalQwenLanguageProcessor,
     LocalWhisperRecognizer,
 )
-from app.services.multimodal.contracts import LanguageInput, SpeechInput, VisionInput
+from app.services.multimodal.contracts import (
+    EmbeddingInput,
+    LanguageInput,
+    SpeechInput,
+    VisionInput,
+)
+from app.services.multimodal.embeddings import E5_MODEL_ID, E5_REVISION, LocalE5EmbeddingProvider
 from app.services.multimodal.manager import InferenceMeasurement, ModelManager
+from app.services.retrieval.search import HybridRetriever, KnowledgeSection
 from PIL import Image
 
 
@@ -187,3 +194,74 @@ def test_native_medgemma_1_5_4b(tmp_path: Path) -> None:
     _print_measurement(MEDGEMMA_ID, manager.measurements[-1])
     asyncio.run(manager.unload("vision"))
     assert manager.loaded_providers == ()
+
+
+@pytest.mark.local_model
+def test_native_multilingual_e5_small() -> None:
+    model_path = os.environ.get("CHAI_E5_MODEL_PATH")
+    if not model_path:
+        pytest.skip("set CHAI_E5_MODEL_PATH to the pinned local E5 checkpoint")
+    provider = LocalE5EmbeddingProvider(Path(model_path), model_revision=E5_REVISION)
+    manager = ModelManager(default_timeout_seconds=180)
+    manager.register("embedding", lambda: _provider(provider))
+    query = "Which synthetic reference mentions wrist discomfort?"
+    relevant = "A synthetic example reports wrist discomfort after playing."
+    unrelated = "A synthetic example describes ankle discomfort after walking."
+    query_result = asyncio.run(
+        manager.invoke(
+            "embedding",
+            "embed",
+            EmbeddingInput(texts=[query], task="query"),
+        )
+    )
+    passage_result = asyncio.run(
+        manager.invoke(
+            "embedding",
+            "embed",
+            EmbeddingInput(texts=[relevant, unrelated], task="passage"),
+        )
+    )
+    assert query_result.model_identifier == passage_result.model_identifier == E5_MODEL_ID
+    assert provider._device == "mps"
+    assert len(query_result.vectors) == 1
+    assert len(passage_result.vectors) == 2
+    vectors = query_result.vectors + passage_result.vectors
+    assert all(len(vector) == 384 for vector in vectors)
+    assert all(
+        sum(value * value for value in vector) == pytest.approx(1.0, abs=1e-4)
+        for vector in vectors
+    )
+    for task, measurement in zip(
+        ("query", "passage"), manager.measurements, strict=True
+    ):
+        _print_measurement(f"{E5_MODEL_ID}/{task}", measurement)
+    sections = [
+        KnowledgeSection(
+            document_id=uuid4(),
+            section_id=uuid4(),
+            title="Synthetic reference",
+            heading="Relevant wrist example",
+            content=relevant,
+            version="fixture-v1",
+            license="synthetic",
+            synthetic_fixture=True,
+            embedding=passage_result.vectors[0],
+        ),
+        KnowledgeSection(
+            document_id=uuid4(),
+            section_id=uuid4(),
+            title="Synthetic reference",
+            heading="Unrelated ankle example",
+            content=unrelated,
+            version="fixture-v1",
+            license="synthetic",
+            synthetic_fixture=True,
+            embedding=passage_result.vectors[1],
+        ),
+    ]
+    retrieval = asyncio.run(HybridRetriever(provider).search(query, sections))
+    assert retrieval.vector_search_used is True
+    assert retrieval.results[0].heading == "Relevant wrist example"
+    asyncio.run(manager.unload("embedding"))
+    assert manager.loaded_providers == ()
+    assert provider._model is None

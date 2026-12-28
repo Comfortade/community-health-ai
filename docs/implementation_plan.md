@@ -166,3 +166,102 @@ no credential is logged or committed; the 4-bit conversion is verified; default
 tests need no network or model files; native inference claims require a
 successful Metal-enabled test. M6.7–M6.9 passed on the Apple M5 outside the
 sandbox with synthetic inputs for each of the four approved models.
+
+## Stage 6 — Persistent infrastructure (complete)
+
+- [x] S6.1 Pin and configure an ARM64-compatible PostgreSQL/PostGIS/pgvector
+  Compose service, local-only port binding, health check and persistent volume.
+- [x] S6.2 Verify server/image architecture and extension versions on Apple
+  Silicon; document host-only Metal inference boundary.
+- [x] S6.3 Add PostGIS/vector extensions and a 384-dimensional embedding column;
+  apply all migrations against the real local PostgreSQL service and inspect
+  schema constraints/indexes.
+- [x] S6.4 Add a PostgreSQL retrieval repository and verify distance/nearest
+  neighbor queries with synthetic vectors and a spatial nearest-facility query.
+- [x] S6.5 Verify LangGraph checkpoints survive creation of a new app/checkpointer
+  instance against the same local database.
+- [x] S6.6 Integrate a local `intfloat/multilingual-e5-small` provider behind
+  `EmbeddingProvider`, pin its revision, prefix query/passage text, mean-pool
+  with the attention mask, normalize vectors, enforce 384 dimensions and unload.
+- [x] S6.7 Verify actual local embedding inference and hybrid retrieval against
+  synthetic reference text, including query/passage formatting and similarity.
+- [x] S6.8 Update docs/progress, run unit and PostgreSQL integration tests/Ruff,
+  inspect the staged diff and create a local checkpoint.
+
+**Acceptance:** migrations, constraints, PostGIS and pgvector work on native
+ARM64 containers; persistent workflow state is recoverable using a fresh
+checkpointer; local E5 inference returns finite unit-length 384-vectors and
+retrieval ranks the synthetic relevant passage; no model inference is moved to
+the Linux database container. S6.1–S6.8 passed; the live PostgreSQL suite passed 5 tests, Alembic drift
+check passed, and the default suite passed 64 with 8 expected skips.
+
+## Stage 7 — Triage support and facility matching
+
+- [ ] S7.1 Add a clinical urgency enum distinct from injury categories. Only a
+  clinician action or explicitly synthetic fixture may assign assessed urgency.
+- [ ] S7.2 Define a protocol-engine interface, immutable/versioned configuration,
+  rule and evidence trace records, and clinician override/audit path. No clinical
+  rules are supplied until clinically authored and validated.
+- [ ] S7.3 Add facility records for identifiers, type, WGS84 point, address,
+  reported capabilities, emergency services, tri-state availability, source,
+  verification time and simulation flag.
+- [ ] S7.4 Add an idempotent configurable CSV importer for user-provided permitted
+  Nigeria Health Facility Registry exports; document manual access steps. Never
+  bypass registry controls. Seed clearly fictional demo facilities only.
+- [ ] S7.5 Implement OSRM adapter and routing mock; avoid transmitting patient
+  coordinates to external services. Use PostGIS for nearby facility queries.
+- [ ] S7.6 Match by consented demo location and clinician-confirmed or synthetic
+  requirements; filter known capabilities, retain unknown states, rank distance
+  and travel estimate, and explain match/limitations.
+- [ ] S7.7 Test unknown capabilities/availability, unavailable facilities,
+  geospatial ordering, routing failures and synthetic matching.
+- [ ] S7.8 Update docs/progress, verify and commit locally.
+
+**Acceptance:** only synthetic or permitted registry facility rows are used;
+unknown is distinct from unavailable; match results have source/time/simulation
+labels and reasons; routing tests use mocks and no external coordinates.
+
+## Stage 8 — Notifications and patient journey
+
+- [ ] S8.1 Model clinical urgency, referral status and patient journey as separate
+  persisted state machines, with constrained transitions and audit events.
+- [ ] S8.2 Add consent records, persistent notification records and a transactional
+  outbox with idempotency keys and retry/replay status.
+- [ ] S8.3 Implement facility-specific demo authorization and transactional
+  referral acceptance so only one facility can become the active destination.
+- [ ] S8.4 Add facility search, referral create/accept/reject/read, patient journey
+  update and clinician review endpoints with scope checks.
+- [ ] S8.5 Add authorized SSE streams with Last-Event-ID replay, heartbeats and
+  duplicate-safe delivery; keep all notifications simulated.
+- [ ] S8.6 Create demonstration alerts only for clinician-confirmed/synthetic
+  Immediate or Urgent cases and only with recorded consent. Include an emergency
+  advice message not to wait for digital acceptance.
+- [ ] S8.7 Test authorization, concurrent acceptance, duplicate/outbox delivery,
+  SSE reconnect/replay, consent, audit history and all state transitions.
+- [ ] S8.8 Update docs/progress, verify and commit locally.
+
+**Acceptance:** persistence and audit accompany every allowed state change;
+facility access is scoped; concurrency yields exactly one accepted destination;
+replay is idempotent; all outgoing events are clearly simulated and no external
+hospital is contacted.
+
+## Stage 9 — Patient and professional frontend
+
+- [ ] S9.1 Create a Vite/React/TypeScript app with typed API client, reusable
+  accessible components, mobile layouts and persistent demonstration banner.
+- [ ] S9.2 Build patient language selection, multimodal intake, progress/failure,
+  clarification/transcript correction, assessment summary, facility map/matching
+  and referral/journey tracking screens.
+- [ ] S9.3 Build professional dashboard, case detail/evidence/provenance, urgency
+  review, facility-specific referral controls, live notifications and audit views.
+- [ ] S9.4 Add synthetic demo-account login, separate patient/professional roles,
+  secure session handling and frontend/backend authorization checks.
+- [ ] S9.5 Verify the complete synthetic patient-to-care workflow, failure states,
+  accessibility basics and responsive layouts.
+- [ ] S9.6 Add development scripts, deployment-independent local instructions,
+  docs/progress/report updates and a local verified commit.
+
+**Acceptance:** both portals run locally, all requested screens are navigable,
+API/session authorization is enforced server-side, SSE reconnects safely, and the
+complete simulated journey passes without real patient data or external hospital
+notifications.

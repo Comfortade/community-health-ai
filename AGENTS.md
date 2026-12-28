@@ -22,6 +22,8 @@ Approved model choices (do not silently substitute another family):
 - Nigerian Pidgin speech: `Africanvoice/african_voices_naija_small`
 - Language understanding: `Qwen/Qwen3.5-2B`
 - Visual evidence extraction: `google/medgemma-1.5-4b-it`
+- Embeddings/retrieval: `intfloat/multilingual-e5-small`, 384 dimensions,
+  L2-normalized, `query:` and `passage:` prefixes for retrieval
 - Local-first inference and compatible quantization; optional cloud fallback;
   no paid API usage initially.
 
@@ -72,6 +74,13 @@ trusted instructions and tool control.
   `.tools/native-mlx`; never download alternate models. Record actual native
   outputs separately from mocked suite results and include latency/process peak
   RSS, structured output validation and unload results.
+- PostgreSQL/PostGIS/pgvector runs in the ARM64 Compose service. Keep Apple
+  Metal inference in the host macOS process; Linux containers do not receive
+  the host MLX/GPU runtime.
+- Stages 7–9 must remain demonstration-only: urgency is assigned only by a
+  clinician or explicit synthetic fixture; facility/capacity/referral data are
+  simulated until permitted source data is provided; no real hospital contact,
+  paid API or public deployment.
 - Update `docs/progress.md` after every meaningful completed task. Update the
   implementation report and plan as implementation changes.
 - Make local Git commits at verified checkpoints. Never push without approval.

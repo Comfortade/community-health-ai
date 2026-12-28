@@ -15,6 +15,28 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+_EXTERNAL_INFRASTRUCTURE_TABLES = {
+    "geography_columns",
+    "geometry_columns",
+    "raster_columns",
+    "raster_overviews",
+    "spatial_ref_sys",
+}
+_LANGGRAPH_TABLES = {
+    "checkpoint_blobs",
+    "checkpoint_migrations",
+    "checkpoint_writes",
+    "checkpoints",
+}
+
+
+def include_object(object_, name, type_, reflected, compare_to) -> bool:
+    """Keep PostGIS extension-owned catalog tables out of app schema drift."""
+    if type_ == "table" and reflected and name in (
+        _EXTERNAL_INFRASTRUCTURE_TABLES | _LANGGRAPH_TABLES
+    ):
+        return False
+    return True
 
 
 def run_migrations_offline() -> None:
@@ -25,6 +47,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -41,6 +64,7 @@ def run_migrations_online() -> None:
                 connection=connection,
                 target_metadata=target_metadata,
                 compare_type=True,
+                include_object=include_object,
                 render_as_batch=settings.database_url.startswith("sqlite"),
             )
             with context.begin_transaction():

@@ -1,0 +1,25 @@
+services:
+  db:
+    image: wodby/postgres:17-postgis@sha256:d1152a4d908cd4a4a5dc1d18ea5190425e16da0784eb6bb18a3ca6598cfc8955
+    platform: linux/arm64
+    environment:
+      POSTGRES_DB: community_health_ai
+      POSTGRES_USER: community_health_ai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-SET_IN_UNTRACKED_ENV}
+      POSTGRES_DB_EXTENSIONS: postgis,vector
+      POSTGRES_TIMEZONE: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - community-health-ai-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  community-health-ai-postgres:

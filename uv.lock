@@ -360,6 +360,10 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+embedding-local = [
+    { name = "torch" },
+    { name = "transformers" },
+]
 inference-mlx = [
     { name = "mlx-lm" },
     { name = "mlx-vlm" },
@@ -389,9 +393,11 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "python-multipart", specifier = ">=0.0.37" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
+    { name = "torch", marker = "extra == 'embedding-local'", specifier = ">=2.16.0" },
+    { name = "transformers", marker = "extra == 'embedding-local'", specifier = ">=5.27.1" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
-provides-extras = ["inference-mlx"]
+provides-extras = ["inference-mlx", "embedding-local"]
 
 [package.metadata.requires-dev]
 dev = [

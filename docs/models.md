@@ -13,6 +13,7 @@ were downloaded and no gated terms were accepted during this review.
 | Nigerian Pidgin ASR | [`Africanvoice/african_voices_naija_small`](https://huggingface.co/Africanvoice/african_voices_naija_small/tree/8d67396f7e2ab94181eb8c63b62115b2246b8299), revision `8d67396f7e2ab94181eb8c63b62115b2246b8299` | Apache-2.0; public, ungated | Safetensors weights about 967 MB, plus tokenizer/config | Whisper Small fine-tune. Convert the exact approved checkpoint to MLX format with the same ASR runtime; do not replace it with a different Pidgin model. |
 | Language understanding | [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc), revision `15852e8c16360a2fea060d615a32b45270f8a8fc` | Apache-2.0; public, ungated | BF16 safetensors shard about 4.55 GB; full repository about 4.57 GB | `mlx-lm` supports Qwen3.5 and Apple Silicon. Use local 4-bit conversion for inference if quality and schema checks permit. Conversion needs temporary room for source and converted files and memory for loading the source; run this sequentially and unload other models. Keep context/output limits modest on 16 GB unified memory. |
 | Visual evidence | [`google/medgemma-1.5-4b-it`](https://huggingface.co/google/medgemma-1.5-4b-it/tree/91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b), source revision `91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b` | User reports acknowledging Health AI Developer Foundations terms. Authenticated access to config and both source shards was verified; original BF16 weights were not downloaded. | Original source is about 8.6 GB. The approved compatible MLX Community 4-bit conversion at `762746b7a72b0b68dd8fa3f9aea5dc3980674d23` is about 3.4 GB and is cached below. | MLX-VLM adapter targets the original MedGemma model ID and is pinned to the conversion revision. The 4-bit conversion is a format/quantization of the approved model, not a model-family substitution. Image-resolution activations and generation add memory use. Native smoke verification passed; results below. |
+| Embedding/retrieval | [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3), revision `614241f622f53c4eeff9890bdc4f31cfecc418b3` | MIT; public/ungated | 470.6 MB safetensors plus tokenizer/config files | Transformers/PyTorch provider uses MPS when available, CPU otherwise. Prefix queries with `query:` and reference sections with `passage:`; attention-mask mean pooling; 384 dimensions; L2 normalization; 512-token truncation. Native MPS test passed. |
 
 Model artifact sizes are repository file sizes, not guaranteed peak memory. Actual
 runtime memory also includes the OS, tokenizer, image/audio buffers, context/KV
@@ -29,6 +30,7 @@ avoid loading all four models concurrently.
 | `Qwen/Qwen3.5-2B` | `15852e8c16360a2fea060d615a32b45270f8a8fc` | Downloaded the 4.55 GB safetensors shard and eight required metadata/index files. | `hf cache verify` checked 9 present files against the pinned revision; four other repository files are not cached. Local SHA-256 for the weight shard: `aa33250c4fc64891ddfaba3a314fd9542ea371843c387178b425fbcc5ed680b1`. | `.tools/hf-cache/models--Qwen--Qwen3.5-2B/snapshots/15852e8c16360a2fea060d615a32b45270f8a8fc` |
 | `google/medgemma-1.5-4b-it` | `91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b` | Authenticated dry run at the exact revision accessed `config.json` and both source shards (5.0 GB and 3.6 GB). Original weights were not downloaded. | Hugging Face CLI access check succeeded after the user completed the browser device flow and acknowledged terms. | Not downloaded |
 | `mlx-community/medgemma-1.5-4b-it-4bit` | `762746b7a72b0b68dd8fa3f9aea5dc3980674d23` | Downloaded one 3.4 GB safetensors file plus 13 metadata/tokenizer files. | `hf cache verify` checked all 14 files; local SHA-256 for `model.safetensors`: `e43ccfa9407e7b940b62d8b30b5e7378a7095a674f1b757cbd2746f8cb80d0cd`. | `.tools/hf-cache/models--mlx-community--medgemma-1.5-4b-it-4bit/snapshots/762746b7a72b0b68dd8fa3f9aea5dc3980674d23` |
+| `intfloat/multilingual-e5-small` | `614241f622f53c4eeff9890bdc4f31cfecc418b3` | Downloaded `model.safetensors` (470,641,600 bytes), tokenizer, sentencepiece and config; six cached files checksum-verified. | `hf cache verify` checked 6 cached files; local SHA-256 for `model.safetensors`: `1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477`. | `.tools/hf-cache/models--intfloat--multilingual-e5-small/snapshots/614241f622f53c4eeff9890bdc4f31cfecc418b3` |
 
 The model cache is under ignored `.tools/` and is intentionally not committed.
 
@@ -95,6 +97,12 @@ GPU is available to an unsandboxed local process. WAV is handled in-process;
 MP3/FLAC/Ogg still require an external decoder such as FFmpeg, which was not
 installed.
 
+E5 local inference on PyTorch MPS was verified with synthetic text. The cold
+query call, including lazy model load, took 4,671.5 ms; the warm passage call
+took 75.5 ms. Process peak RSS was 799,424,512 bytes (762 MiB). Both returned
+finite unit-length 384-dimensional vectors. Synthetic hybrid retrieval ranked a
+wrist-related passage above an unrelated ankle passage.
+
 ## Sources
 
 - [Whisper Small model card and revision](https://huggingface.co/openai/whisper-small/tree/973afd24965f72e36ca33b3055d56a652f456b4d)
@@ -105,3 +113,4 @@ installed.
 - [MedGemma 1.5 original card and gated terms](https://huggingface.co/google/medgemma-1.5-4b-it)
 - [MedGemma 1.5 MLX 4-bit conversion and inherited license](https://huggingface.co/mlx-community/medgemma-1.5-4b-it-4bit)
 - [MLX-VLM package and Apple Silicon runtime](https://pypi.org/project/mlx-vlm/)
+- [Multilingual E5-small model card, revision and license](https://huggingface.co/intfloat/multilingual-e5-small/tree/614241f622f53c4eeff9890bdc4f31cfecc418b3)

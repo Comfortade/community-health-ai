@@ -37,6 +37,9 @@ Any future urgency support must be reviewed by a qualified healthcare profession
 - MedGemma 1.5 4B for visual evidence extraction.
 - Local-first inference with compatible quantization; optional cloud fallback.
 - Hybrid keyword and vector retrieval.
+- Approved retrieval embeddings: `intfloat/multilingual-e5-small`, with
+  384-dimensional L2-normalized vectors and task-specific `query:`/`passage:`
+  prefixes.
 - No paid API usage initially.
 
 MLX runtimes are in the optional `inference-mlx` extra. Runtime imports and model
@@ -98,14 +101,15 @@ and optional live connectivity checks are separated and marked.
    transcript corrections remain separate from raw ASR output.
 3. Structured late fusion retains original observations, marks exact duplicates,
    detects explicit conflicts and asks about missing or unavailable information.
-4. Hybrid retrieval ranks keyword results and can combine vector results. The
-   pgvector schema is ready, but no authoritative content or production embedding
-   model is selected yet.
+4. Hybrid retrieval ranks keyword results and combines vector results from local
+   E5 embeddings. PostgreSQL persists 384-dimensional pgvector vectors; no
+   authoritative content has been ingested.
 5. The LangGraph workflow validates input and model output, fuses evidence,
    retrieves, pauses for bounded clarification and resumes by case ID. It records
    review routing and keeps urgency `unassessed`.
-6. Later work may add professional-reviewed urgency support, facility matching,
-   OSRM routes, simulated referrals/notifications and a React/TypeScript client.
+6. Stage 7 adds human-confirmed urgency and synthetic facility matching with
+   PostGIS and an injectable OSRM adapter. Stage 8 adds simulated referrals,
+   journey state and outbox/SSE; Stage 9 adds the React/TypeScript portals.
    No real dispatch or external recipient is connected.
 7. REST endpoints are implemented. Server-Sent Events remain planned.
 
@@ -122,17 +126,20 @@ and regulatory requirements. This repository does not yet implement those contro
 2. **Synthetic intake and persistence:** complete; local file storage and portable
    SQLite tests are available, with PostgreSQL as the application target.
 3. **Model adapters and structured evidence:** adapter contracts, mocks, MLX paths
-   and source model cache are implemented. The user authorized gated MedGemma
-   access and the pinned 4-bit conversion is cached; actual Metal inference
-   verification remains pending.
+   and source model cache are implemented. All four approved models passed native
+   smoke checks outside the managed sandbox.
 4. **Late evidence fusion:** complete with synthetic tests for modality combinations,
    provenance, missing evidence and conflicts.
-5. **Retrieval and workflow:** complete for keyword retrieval, optional vector
-   ranking, pgvector schema, bounded LangGraph clarification/resumption and API
-   endpoints. Real guidance ingestion and PostgreSQL checkpointer runtime are not
-   verified in this environment.
-6. **Client, facility navigation and simulated coordination:** planned; frontend,
-   PostGIS facility data, OSRM integration and referral/notification simulation are
-   not implemented in this scope.
-7. **Hardening and deployment:** planned; complete privacy/security controls,
+5. **Retrieval and workflow:** complete for hybrid retrieval, bounded LangGraph
+   clarification/resumption and API endpoints. PostgreSQL/PostGIS/pgvector,
+   durable checkpointer recovery, and local E5 embedding retrieval were verified
+   with synthetic data. No authoritative guidance is ingested.
+6. **Triage support and facility matching:** active; urgency remains human-set or
+   synthetic, no clinical rule is invented, facility source/capability state is
+   preserved, and routes are estimated only through the configured adapter.
+7. **Notifications and patient journey:** planned; only simulated referrals,
+   facility-scoped authorization, consent, transactional outbox and SSE are allowed.
+8. **Patient and professional frontend:** planned; English/Nigerian Pidgin patient
+   portal and facility-scoped clinician demo portal.
+9. **Hardening and deployment:** planned; complete privacy/security controls,
    evaluation, accessibility, observability and CI/CD before any broader pilot.

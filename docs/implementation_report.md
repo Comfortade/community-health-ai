@@ -116,7 +116,7 @@ migration upgrade and Alembic drift check passed; PostgreSQL offline DDL rendere
 with `VECTOR` columns. The API was bound only to `127.0.0.1:8765`: health/status,
 synthetic patient/case creation, process, assessment and status requests all
 passed; Uvicorn was stopped. No PostgreSQL server was available to verify durable
-checkpointing.
+checkpointing at that stage; this was subsequently verified under Stage 6.
 
 **Safety and limitations:** urgency always remains `unassessed`; outputs require
 professional review. No autonomous clinical triage, real dispatch, hospital
@@ -125,9 +125,46 @@ Synthetic data only. Local inference is verified for the four models below.
 
 ## Current stage verification summary
 
-The default full suite reports 62 passed, 5 skipped (PostgreSQL plus four
-opt-in native model checks). Ruff and `uv lock --check` passed. See
+The current default suite reports 64 passed, 8 skipped (three live PostgreSQL
+checks and five local-model checks are opt-in). The PostgreSQL integration suite
+passed 5 tests against the ARM64 Compose
+database. Ruff and `uv lock --check` passed. See
 [`docs/progress.md`](progress.md) for the exact checkpoint and next action.
+
+## Stage 6 — Persistent infrastructure (complete)
+
+**Implemented:** added a local-only Compose database on `wodby/postgres:17-postgis`
+with its ARM64-specific pinned image digest, persistent Docker volume, health
+check and port bound to `127.0.0.1`. It runs PostgreSQL 17.12 on aarch64, PostGIS
+3.5.7 and pgvector 0.8.6. Alembic now enables PostGIS and fixes E5 embeddings at
+384 dimensions. The live schema drift check excludes only PostGIS-owned catalog
+tables. Docker Desktop and Compose were already installed; no system software was
+installed.
+
+**Embedding provider:** added the optional local Torch/Transformers dependency
+group and `LocalE5EmbeddingProvider` for MIT-licensed
+`intfloat/multilingual-e5-small` revision
+`614241f622f53c4eeff9890bdc4f31cfecc418b3`. It uses MPS when available, CPU as a
+local fallback, `query:`/`passage:` prefixes, attention-mask mean pooling,
+384-dimensional L2-normalized vectors, a 512-token limit and explicit unload.
+Selected model files are ignored under `.tools/hf-cache`; six cached files were
+verified. Model weight SHA-256:
+`1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477`.
+
+**Verification:** Alembic upgrade and drift check passed on the real local
+database. Runtime inspection confirmed linux/arm64, PostGIS 3.5.7, pgvector 0.8.6
+and a 384-dimensional column. Five PostgreSQL tests passed: live connectivity,
+extensions, PostGIS distance ordering, pgvector nearest passage and reading
+LangGraph state after opening a fresh checkpointer. Actual E5 MPS inference on
+synthetic text returned unit-length vectors; cold query/model load took 4.27 s,
+warm passage took 75.5 ms, and process peak RSS was 799,424,512 bytes (762 MiB).
+E5 hybrid retrieval ranked a synthetic wrist-related passage above an unrelated
+ankle passage. These tests do not measure clinical or multilingual quality.
+
+**Limitations:** no authoritative guidance has been ingested. Docker Desktop is a
+local development dependency and the persistent demo DB uses a documented
+development password. Model inference remains host-side; it is not placed inside
+the Linux database container. The Docker data volume is intentionally retained.
 
 ## Native Apple Silicon inference verification
 
@@ -183,6 +220,11 @@ Stage 2–5 scope or is an explicit deployment/data dependency:
 
 Urgency remains unassessed; there is no autonomous clinical triage, emergency
 dispatch or real hospital notification.
+
+Stages 7–9 are now in progress sequentially. Stage 7 must first add clinician-only
+urgency assignment without invented rules and synthetic facility matching; Stage
+8 will follow with simulated consent-aware referral/outbox/SSE; Stage 9 will add
+the patient and professional frontend.
 
 ## Approved model follow-through after Stage 5
 

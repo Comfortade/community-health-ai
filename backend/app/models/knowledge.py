@@ -54,6 +54,6 @@ class KnowledgeSectionRecord(Base):
     heading: Mapped[str] = mapped_column(String(300), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float] | None] = mapped_column(
-        Vector().with_variant(JSON(), "sqlite"), nullable=True
+        Vector(384).with_variant(JSON(), "sqlite"), nullable=True
     )
     source: Mapped[KnowledgeSourceRecord] = relationship(back_populates="sections")

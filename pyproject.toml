@@ -24,6 +24,10 @@ inference-mlx = [
     "mlx-vlm>=0.8.6",
     "mlx-whisper>=0.4.3",
 ]
+embedding-local = [
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
+]
 
 [dependency-groups]
 dev = [

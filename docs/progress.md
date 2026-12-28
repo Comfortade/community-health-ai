@@ -414,7 +414,60 @@ above that describe Metal inference as unverified).
 
 ### Exact next action
 
-- No approved Stage 2–5 or native-model task remains. The verified local
-  checkpoint is the latest commit, `feat: verify native Apple Silicon model
-  inference`. Keep the existing Uvicorn session on `127.0.0.1:8765` running for
-  Swagger inspection. Continue only with the remaining product work listed above.
+- Stage 6 is complete and checkpointed next. Start Stage 7 S7.1 by replacing the
+  legacy provisional-urgency enum with the requested distinct clinical urgency
+  levels and migrate/audit existing synthetic records safely.
+
+## Stage 6 completion checkpoint
+
+Updated: 2026-12-28. Stage 6–9 tasks are now in the canonical plan.
+
+- Completed: verified starting commit `106504b`, clean tree, recovery docs,
+  existing architecture and model interfaces. Docker CLI/Compose/Docker Desktop
+  already exist; daemon access requires unsandboxed local execution, not an
+  installation. Standard postgis/postgis 17-3.5 manifest is amd64 only. The
+  selected Wodby Postgres 17 PostGIS image has linux/arm64 and linux/amd64
+  manifests; pinned ARM64 digest recorded above.
+- Completed: reviewed E5 model card. `intfloat/multilingual-e5-small` is MIT,
+  384-dimensional, requires `query:`/`passage:` prefixes, attention-mask mean
+  pooling and L2 normalization, and truncates at 512 tokens.
+- Completed: S6.1–S6.8. Docker image and selected E5 model files were downloaded
+  to the local Docker and ignored Hugging Face caches; no system-wide app was
+  installed. The app image does not include or run Metal inference.
+- Host Docker API, image pulls/builds, and database startup need unsandboxed
+  access; the sandbox's Docker socket request is denied. The Docker Desktop app
+  is already installed and the daemon responded to an escalated read-only check.
+- The user-requested Swagger server was confirmed reachable at
+  `127.0.0.1:8765`; preserve it while using database port `127.0.0.1:5432`.
+- S6.1–S6.3 in progress: added Compose with pinned Wodby ARM64 image, loopback
+  port, health check and persistent named volume. Docker Desktop pulled/started
+  it as native `linux/arm64`; PostgreSQL 17.12/PostGIS 3.5.7/pgvector 0.8.6 is
+  healthy. Added Alembic migration to enable PostGIS and constrain E5 vectors to
+  `vector(384)`. `alembic upgrade head` passed. First drift check surfaced the
+  PostGIS extension table `spatial_ref_sys`; Alembic now excludes only known
+  extension-owned catalog tables and the live Postgres `alembic check` passes.
+- Completed S6.6: added optional local Torch/Transformers dependency group,
+  E5 provider with MPS/CPU choice, correct prefixing, masked mean pooling,
+  384-dimension validation, L2 normalization, and unload. Extended
+  `EmbeddingInput.task`; query retrieval explicitly asks for `query:`. Added
+  PostgreSQL vector repository and unit/integration/smoke test scaffolds.
+- The E5 download completed at its pinned revision. Its ignored local cache
+  remains available for development.
+- S6.3–S6.5 completed: Alembic upgraded the Compose database to head and its
+  live drift check passed. Confirmed the image is `linux/arm64`, PostgreSQL is
+  17.12/aarch64, PostGIS 3.5.7, pgvector 0.8.6 and the persisted embedding type
+  has dimension 384. Five PostgreSQL integration checks passed, including a
+  synthetic PostGIS nearest-point query, pgvector cosine ranking and recovery of
+  a LangGraph checkpoint through a fresh PostgresSaver instance.
+- S6.6–S6.7 completed: downloaded six selected files of the public MIT E5 model
+  at revision `614241f622f53c4eeff9890bdc4f31cfecc418b3` (470,641,600 byte
+  safetensors); `hf cache verify` checked all six present files. Local MPS
+  inference returned normalized 384-dimensional query and passage embeddings.
+  Cold query/load took 4,671.5 ms, warm passage 75.5 ms, process peak RSS
+  799,424,512 bytes. With synthetic text, E5-backed hybrid retrieval ranked the
+  relevant wrist passage first. No source health documents were downloaded or
+  ingested.
+- S6.8 verified: default suite 64 passed, 8 skipped; all 5 PostgreSQL
+  integration tests passed against the loopback-only Compose database when run
+  outside the sandbox; Alembic drift check, Ruff and `uv lock --check` passed.
+  Stage 6 is ready for its local commit.

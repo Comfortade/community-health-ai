@@ -31,7 +31,15 @@ uv uses the `.python-version` pin and creates or updates `.venv`. Copy
 without a database connection; database access is opened only when a service
 requests a session.
 
-Apply the database schema after configuring a local PostgreSQL database:
+Start the pinned ARM64 PostgreSQL 17/PostGIS/pgvector development service. It
+binds only to loopback and stores data in a Docker named volume:
+
+```sh
+docker compose up -d db
+```
+
+The `.env.example` database password is a local development placeholder only.
+Apply the database schema:
 
 ```sh
 .venv/bin/alembic upgrade head
@@ -77,11 +85,18 @@ local permissions.
 .venv/bin/ruff check .
 ```
 
-The portable suite uses in-memory SQLite. A separate PostgreSQL integration check
-compiles schema DDL and optionally checks a live service when `TEST_DATABASE_URL`
-is set. It does not create or alter database tables.
+The portable suite uses in-memory SQLite. With Compose running, the PostgreSQL
+integration suite verifies live extensions, spatial/vector queries and checkpoint
+recovery using synthetic rows:
 
-Local model smoke tests are opt-in and require the MLX extra plus Metal access.
+```sh
+TEST_DATABASE_URL='postgresql+psycopg://community_health_ai@127.0.0.1:5432/community_health_ai' \
+  .venv/bin/python -m pytest -q tests/integration
+```
+
+Local model smoke tests are opt-in and run one checkpoint per process. The four
+approved MLX model checks require the MLX extra and host Metal access. E5 uses
+local PyTorch MPS when available and CPU otherwise.
 For the cached MedGemma conversion:
 
 ```sh
@@ -92,18 +107,29 @@ CHAI_MEDGEMMA_MLX_PATH=.tools/hf-cache/models--mlx-community--medgemma-1.5-4b-it
 This optional check uses a generated synthetic image. It is not part of default
 tests or a clinical evaluation.
 
+The approved multilingual E5-small snapshot is pinned to revision
+`614241f622f53c4eeff9890bdc4f31cfecc418b3` in `.tools/hf-cache`. To verify local
+embedding and synthetic retrieval on Apple Silicon:
+
+```sh
+CHAI_E5_MODEL_PATH=.tools/hf-cache/models--intfloat--multilingual-e5-small/snapshots/614241f622f53c4eeff9890bdc4f31cfecc418b3 \
+  .venv/bin/python -m pytest -s -q tests/test_local_model_smoke.py -k native_multilingual_e5_small
+```
+
 ## Multimodal and workflow services
 
 The provider layer defines validated speech, language, vision and embedding
 contracts, test doubles, lazy model loading, serialized inference, timeouts and
-local MLX adapters for the approved model IDs. Model files live only in the
+local MLX adapters for the approved model IDs. E5 query/passages use task
+prefixes, attention-mask mean pooling, 384 dimensions and L2 normalization.
+Model files live only in the
 ignored `.tools/hf-cache`; adapters require local paths and do not download files
 implicitly. See [docs/models.md](docs/models.md) for pinned revisions, licenses,
-artifact checks and cache locations. This execution environment did not expose a
-Metal device, so real local inference has not been verified. After the user
-completed the gated terms, the pinned 4-bit MLX MedGemma conversion was downloaded
-to the ignored project cache and verified; its original BF16 shards were not
-downloaded.
+artifact checks and cache locations. Native inference for the four approved
+models and local E5-on-MPS embeddings passed synthetic smoke checks outside the
+managed sandbox. After the user completed the gated terms, the pinned 4-bit MLX
+MedGemma conversion was downloaded to the ignored project cache and verified;
+its original BF16 shards were not downloaded.
 
 Structured evidence fusion preserves source observations, provenance and
 limitations, flags duplicates and conflicts, and distinguishes unknown,
@@ -111,18 +137,17 @@ unavailable, negative and positive evidence. Hybrid retrieval combines keyword
 ranking with optional vector search and records section-level references. The
 LangGraph workflow validates and fuses evidence, requests bounded clarification,
 resumes by case ID, retrieves approved content and flags professional review.
-Urgency remains `unassessed`; retrieval has no authoritative corpus yet, and
-vector retrieval is inactive until an embedding model is selected.
+Urgency remains `unassessed`; retrieval has no authoritative corpus yet. Local
+embedding inference and pgvector persistence are verified with synthetic text.
 
 ## Current scope
 
-Stages 1–5 provide the backend foundation and synthetic intake, provider-neutral
-multimodal adapters, evidence fusion, hybrid retrieval, pgvector schema support,
-and resumable review-oriented workflow endpoints. The workflow does not perform
-autonomous clinical triage; urgency stays unassessed. No real retrieval corpus,
-facility directory, frontend, dispatch, hospital contact or external notification
-is implemented. Use synthetic patient information only. All later clinical
-workflows remain research prototypes requiring professional oversight.
+Stages 1–5 provide the backend intake, provider-neutral multimodal adapters,
+evidence fusion, retrieval and review workflow. Stage 6 adds persistent
+PostGIS/pgvector and local E5 embeddings. Stages 7–9 are under implementation.
+Urgency can only be assigned by a clinician or explicit synthetic scenario; no
+autonomous triage, real hospital contact, paid API or public deployment is
+allowed. Use synthetic patient information only.
 
 ## Development recovery
 

@@ -159,6 +159,7 @@ class EmbeddingInput(BaseModel):
     """Text batch passed to an explicitly configured embedding provider."""
 
     texts: list[str] = Field(min_length=1, max_length=256)
+    task: Literal["query", "passage"] = "query"
 
 
 class EmbeddingResult(BaseModel):

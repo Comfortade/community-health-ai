@@ -126,6 +126,13 @@ def main() -> int:
         ),
         ("native_qwen3_5_2b", "CHAI_QWEN_MLX_PATH", qwen),
         ("native_medgemma_1_5_4b", "CHAI_MEDGEMMA_MLX_PATH", medgemma),
+        (
+            "native_multilingual_e5_small",
+            "CHAI_E5_MODEL_PATH",
+            HF_CACHE
+            / "models--intfloat--multilingual-e5-small/snapshots/"
+            "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        ),
     )
 
     failures: list[str] = []

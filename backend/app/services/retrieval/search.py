@@ -175,7 +175,9 @@ class HybridRetriever:
         candidates = [section for section in sections if section.embedding]
         if not candidates:
             return {}
-        query_result = await self.embedding_provider.embed(EmbeddingInput(texts=[query]))
+        query_result = await self.embedding_provider.embed(
+            EmbeddingInput(texts=[query], task="query")
+        )
         query_vector = query_result.vectors[0]
         scored: list[tuple[float, str, UUID]] = []
         for section in candidates:
