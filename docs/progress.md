@@ -553,15 +553,15 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, Stage 8
 - Finish the slow official GRID3 v3.0 package transfer, inspect its schema and
   license metadata, then import it idempotently with attribution if the file is
   valid. Otherwise keep the simulated facility fixtures and record the exact
-  failure. Then complete the final security/diff review, commit the verified
-  Stage 10 checkpoint, and leave both app servers running at
-  `http://127.0.0.1:5173` and `http://127.0.0.1:8765/docs`.
+  failure. Continue from the preserved partial file/session 92870. Keep both app
+  servers running at `http://127.0.0.1:5173` and `http://127.0.0.1:8765/docs`.
 
 ## Stage 10 live checkpoint
 
-Updated: 2026-12-28. Stages 1–9 are implemented; Stage 10 S10.1–S10.8 have
-passed. S10.9 is active (official GRID3 v3.0 download/import). S10.10 review and
-documentation are complete; the local checkpoint commit is the final action.
+Updated: 2026-12-28. Stages 1–9 are implemented; Stage 10 S10.1–S10.8 and
+S10.10 are complete. S10.9 is active (official GRID3 v3.0 download/import).
+Verified local checkpoint: `2890723` (`feat: verify full-stack stage 10
+workflows`).
 
 ### Completed
 
