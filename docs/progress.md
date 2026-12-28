@@ -474,7 +474,7 @@ Updated: 2026-12-28. Stage 6–9 tasks are now in the canonical plan.
 
 ## Current development checkpoint
 
-Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, and Stage 8 commit `4cf990b` are complete. Stage 9 source and build are verified; manual browser review remains.
+Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, Stage 8 commit `4cf990b`, and Stage 9 checkpoint `9e5a7db` are recorded. Stage 9 browser review was pending and is now being addressed in Stage 10.
 
 ### Completed
 
@@ -497,10 +497,10 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, and Sta
 
 ### Currently active task
 
-- Stage 9 S9.5: manual browser review of screen navigation, responsive layouts,
-  accessibility and audio/image capture. No browser automation tool is exposed
-  to this session. The synthetic end-to-end backend workflow, frontend build,
-  and local HTTP/CORS smoke checks pass.
+- Stage 10 S10.1: add project-local Playwright browser tests. Existing Chrome
+  159.0.8154.113 is available, so no browser binary download is needed. Added
+  `@playwright/test` locally; installation added four packages and npm reported
+  zero vulnerabilities. Browser tests and the full-stack flow are pending.
 
 ### Pending tasks
 
@@ -509,6 +509,8 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, and Sta
   and visible failure states. Fix and re-run the frontend build if needed.
 - Stage 9 S9.6 documentation is updated and verified; create the local
   checkpoint after the final checks below.
+- Stage 10 S10.2–S10.10: portal/browser verification, actual multimodal inference,
+  CI, security review, Compose and GRID3 integration/licensing review.
 - Registry data remains a manual permitted CSV input; none was downloaded.
 
 ### Files created or modified in Stages 7–9
@@ -540,10 +542,132 @@ Updated: 2026-12-28. Stage 6 commit `0c2cf2d`, Stage 7 commit `18e1d6a`, and Sta
   CORS preflight return HTTP 200 on loopback.
 - No frontend browser-level QA has been performed. The API and Vite servers are
   running on `127.0.0.1:8765` and `127.0.0.1:5173` for user inspection.
+- Stage 10 has started. Google Chrome is installed at the system application
+  path, Docker Compose PostgreSQL is healthy on loopback, and all five approved
+  model snapshots remain cached. GRID3's current v4.0 is listed by GRID3 for
+  October 2026; v3.0 release notes explicitly state CC BY 4.0, while v4.0
+  license/download metadata is still being verified before data ingestion.
 
 ### Exact next action
 
-- Perform manual browser review of both portals, including mobile layout,
-  keyboard navigation, failure states and audio/image capture; then update this
-  checkpoint and create the Stage 9 local commit. The dev servers are already
-  available at `http://127.0.0.1:5173` and `http://127.0.0.1:8765/docs`.
+- Finish the slow official GRID3 v3.0 package transfer, inspect its schema and
+  license metadata, then import it idempotently with attribution if the file is
+  valid. Otherwise keep the simulated facility fixtures and record the exact
+  failure. Then complete the final security/diff review, commit the verified
+  Stage 10 checkpoint, and leave both app servers running at
+  `http://127.0.0.1:5173` and `http://127.0.0.1:8765/docs`.
+
+## Stage 10 live checkpoint
+
+Updated: 2026-12-28. Stages 1–9 are implemented; Stage 10 S10.1–S10.8 have
+passed. S10.9 is active (official GRID3 v3.0 download/import). S10.10 review and
+documentation are complete; the local checkpoint commit is the final action.
+
+### Completed
+
+- Playwright is a project-local frontend dependency (`@playwright/test`), with
+  installed Chrome channel and desktop/mobile viewport projects. No browser
+  binary was downloaded. The complete synthetic patient → clinician → facility
+  journey and accessible failed-request state passed: 4 browser tests across
+  desktop and mobile. Screenshots are in ignored `frontend/test-results/`.
+- Browser tests verified language selection, complaint, generated audio/image
+  upload, patient transcript correction, follow-up, professional review,
+  fictional facility match, simulated notification, acceptance, en-route,
+  arrival and admission. Patient and professional portals observed scoped SSE
+  updates. Cross-role requests returned 403; simulated intake request failure
+  was announced in an accessible alert. No browser page errors or mobile
+  horizontal overflow were observed.
+- Actual native multimodal synthetic workflow passed using cached Whisper Small,
+  Qwen3.5-2B and MedGemma 1.5 4B. Structured evidence from audio, corrected text
+  and image was fused and passed through follow-up/resumption to
+  `ready_for_professional_review`; urgency remained `unassessed`. Latencies were
+  1308.5 ms, 6871.8 ms and 13639.6 ms. Process peak RSS was cumulative: 789463040
+  bytes after Whisper and 1875836928 bytes after Qwen/MedGemma. These actual
+  model metrics are distinct from mocked API/browser tests.
+- `.github/workflows/ci.yml` covers Python 3.11 locked sync, Pytest, Ruff,
+  frontend npm CI/build and Playwright on macOS. `scripts/init_browser_test_db.py`
+  initializes isolated SQLite browser data without model downloads or Docker.
+- Compose reported its pinned ARM64 PostgreSQL 17/PostGIS/pgvector service
+  healthy on loopback. Alembic upgrade and fictional facility seed succeeded.
+  Metal inference is documented as host-only; it is unavailable inside Linux
+  Compose containers.
+- Full Python suite: 78 passed, 11 optional skips. Ruff, `uv lock --check`,
+  and Vite production build passed. A sandbox-only Chrome attempt failed at
+  process management; rerunning with approved local execution passed all 4.
+
+### Currently active task
+
+- S10.9: retrieve and inspect the licensed GRID3 v3.0 GeoPackage before adding
+  a reproducible importer. Transfer has been unusually slow, around 10 KB/s.
+  This version covers 23 states and FCT but excludes Lagos.
+
+### Pending tasks
+
+- S10.9: finish transfer, inspect data fields/coordinates and source metadata,
+  implement and test an attributed, idempotent import if valid. Keep fictional
+  Lagos demo facilities for the browser journey because GRID3 v3 excludes Lagos.
+- S10.10: final security/diff review, check live endpoints and SSE/CORS scope,
+  update all checkpoint details, stage only source/docs/workflow files and make
+  a local commit. Do not commit `.tools`, media, screenshots, `.env`, caches,
+  model weights or any dataset file.
+
+### Files created or modified in Stage 10
+
+- Added `.github/workflows/ci.yml`, `frontend/e2e/portals.spec.ts`,
+  `frontend/playwright.config.ts`, `scripts/init_browser_test_db.py`, and
+  `scripts/native_multimodal_workflow.py`.
+- Modified `.gitignore`, frontend `package.json`/lock and SSE UI handling;
+  backend notification lifecycle/API, approved MedGemma adapter revision and
+  synthetic workflow tests; README, `AGENTS.md`, implementation plan, report
+  and progress.
+- The official GRID3 file is being downloaded under ignored `.tools/datasets/`;
+  no model artifacts were downloaded in Stage 10.
+
+### Dependencies installed
+
+- `@playwright/test` and three transitive npm packages were added by npm; npm
+  reported zero vulnerabilities at install. Google Chrome was already installed,
+  so Playwright did not download a browser. Python dependencies/model caches are
+  unchanged in Stage 10.
+
+### Tests passed or failed
+
+- Passed: 78 Python tests, 11 optional skips; Ruff; `uv lock --check`; frontend
+  production build; 4 Playwright tests; actual native multimodal model workflow;
+  Compose health, migrations and fixture seed.
+- Failed attempt: sandbox-denied Chrome process management and Docker socket
+  access. Explicit local execution succeeded afterward; no product defect was
+  indicated by the sandbox failure.
+- Live PostgreSQL integration passed 8/8 and `alembic check` reported no new
+  upgrade operations. The first integration attempt failed because a radius test
+  assumed an empty facilities table; it now correctly asserts that its own near
+  fixture is included and its distant fixture is excluded when idempotent demo
+  facilities are present.
+
+### Models downloaded
+
+- None during Stage 10. The actual multimodal workflow reused already verified,
+  ignored Whisper, Qwen and MedGemma model caches.
+
+### Blockers
+
+- GRID3 transfer is progressing at about 10 KB/s. Source metadata verifies CC BY
+  for v3.0, but the local 31.9 MiB file was only 8,036,352 bytes at the last
+  check and has not completed schema validation or import. Transfer remains
+  active under session 92870.
+- No public deployment or production identity exists by design. Demo role
+  tokens are placeholders and are not suitable outside local synthetic use.
+
+### Final checkpoint state
+
+- Latest full suite: 78 passed, 11 skipped. Ruff, `uv lock --check`, frontend
+  build and all 4 Playwright desktop/mobile cases passed. Live PostgreSQL tests
+  passed 8/8, Alembic drift check passed, Compose is healthy, migration and
+  fixture seed succeeded. Local API health/status, Swagger and frontend returned
+  successfully on loopback. Both app servers remain running for inspection.
+- Review found no credential-shaped strings in tracked project files. `.env`,
+  model weights, caches, generated uploads, screenshots, Playwright reports and
+  the partial GRID3 download are excluded from Git.
+- GitHub Action references use current major releases; checkout, setup-uv and
+  setup-node use immutable commit pins. The macos-15 runner image lists Google
+  Chrome, so browser CI needs no Playwright browser download.

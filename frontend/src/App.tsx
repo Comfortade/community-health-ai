@@ -73,7 +73,7 @@ export default function App() {
       <div className="demo-banner" role="note">
         Demonstration mode · Synthetic information only · No real hospital is contacted
       </div>
-      {login.role === "patient" ? <PatientPortal client={client} /> :
+      {login.role === "patient" ? <PatientPortal client={client} token={login.token} /> :
         <ProfessionalPortal client={client} role={login.role} token={login.token} />}
     </div>
   );
@@ -105,7 +105,7 @@ function LoginPage(props: {
   );
 }
 
-function PatientPortal({ client }: { client: ApiClient }) {
+function PatientPortal({ client, token }: { client: ApiClient; token: string }) {
   const [language, setLanguage] = useState<Language>("en");
   const [page, setPage] = useState("welcome");
   const [complaint, setComplaint] = useState("");
@@ -234,11 +234,19 @@ function PatientPortal({ client }: { client: ApiClient }) {
 
   useEffect(() => {
     if (page !== "tracking" || !referral) return;
-    const timer = window.setInterval(() => {
+    const stream = openNotificationStream(token, "patient", (event) => {
+      if (event.payload.referral_id !== referral.id) return;
+      const journeyStatus = event.payload.journey_status;
+      setReferral((current) => current ? {
+        ...current,
+        status: event.event_type === "referral_accepted" ? "accepted" : current.status,
+        journey_status: typeof journeyStatus === "string" ? journeyStatus as Referral["journey_status"] : current.journey_status,
+      } : current);
+      setNotice(`Simulated referral update received: ${event.event_type.replaceAll("_", " ")}.`);
       void client.referral(referral.id).then(setReferral).catch((caught) => setError(message(caught)));
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [page, referral?.id]);
+    });
+    return () => stream.abort();
+  }, [page, referral?.id, token]);
 
   return (
     <main className="page-wrap">
@@ -429,6 +437,7 @@ function ProfessionalPortal({ client, role, token }: { client: ApiClient; role: 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notificationVersion, setNotificationVersion] = useState(0);
 
   async function refresh() {
     try {
@@ -456,6 +465,7 @@ function ProfessionalPortal({ client, role, token }: { client: ApiClient; role: 
   useEffect(() => {
     const stream = openNotificationStream(token, role, (event) => {
       setNotifications((items) => [event, ...items].slice(0, 20));
+      setNotificationVersion((version) => version + 1);
       void refresh();
     });
     return () => stream.abort();
@@ -538,7 +548,8 @@ function ProfessionalPortal({ client, role, token }: { client: ApiClient; role: 
             {busy ? "Saving review…" : "Save clinical review"}
           </button>
         </section>}
-        {role === "facility" && <FacilityActions detail={detail} client={client} onDone={refresh} />}
+        {role === "facility" && <FacilityActions detail={detail} client={client}
+          refreshKey={notificationVersion} onDone={refresh} />}
         <h2>Event and audit history</h2>
         <ol className="audit-list">{detail.events.map((event) => <li key={event.id}>
           <strong>{event.event_type.replaceAll("_", " ")}</strong><span>{event.actor}</span>
@@ -548,11 +559,12 @@ function ProfessionalPortal({ client, role, token }: { client: ApiClient; role: 
   </main>;
 }
 
-function FacilityActions({ detail, client, onDone }: {
-  detail: ProfessionalCaseDetail; client: ApiClient; onDone: () => void;
+function FacilityActions({ detail, client, refreshKey, onDone }: {
+  detail: ProfessionalCaseDetail; client: ApiClient; refreshKey: number; onDone: () => void;
 }) {
   const [referrals, setReferrals] = useState<Referral[]>([]);
-  useEffect(() => { void client.facilityInbox().then(setReferrals).catch(() => setReferrals([])); }, [detail.case_id]);
+  useEffect(() => { void client.facilityInbox().then(setReferrals).catch(() => setReferrals([])); },
+    [detail.case_id, refreshKey]);
   const referral = referrals.find((item) => item.case_id === detail.case_id);
   if (!referral) return <p className="subtle">No active referral is available to this facility.</p>;
   const activeReferral = referral;

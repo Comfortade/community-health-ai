@@ -260,7 +260,7 @@ PostgreSQL integration checks passed, and Alembic drift check/Ruff passed.
   review, facility-specific referral controls, live notifications and audit views.
 - [x] S9.4 Add synthetic demo-account login, separate patient/professional roles,
   secure session handling and frontend/backend authorization checks.
-- [ ] S9.5 Verify the complete synthetic patient-to-care workflow, failure states,
+- [x] S9.5 Verify the complete synthetic patient-to-care workflow, failure states,
   accessibility basics and responsive layouts in a browser.
 - [x] S9.6 Add development scripts, deployment-independent local instructions,
   docs/progress/report updates and a local verified checkpoint commit.
@@ -269,7 +269,41 @@ PostgreSQL integration checks passed, and Alembic drift check/Ruff passed.
 API/session authorization is enforced server-side, SSE reconnects safely, and the
 complete simulated journey passes without real patient data or external hospital
 notifications.
-S9.1–S9.4 source and S9.6 instructions/checkpointing are implemented. The
-production build and API workflow pass. S9.5 remains open for manual browser
-review of navigation, failure presentation, responsive layouts, accessibility
-and media capture. No browser automation tool is available in this environment.
+S9.1–S9.6 are implemented. Stage 10's Playwright desktop/mobile journeys
+verified navigation, failed-request feedback, responsive layouts and basic
+accessibility using synthetic media and local demo accounts. Native model
+inference remains a separately run host workflow and is not connected to browser
+intake.
+
+## Stage 10 — Full-stack verification and deployment readiness
+
+- [x] S10.1 Add project-local Playwright configuration and tests without
+  downloading a browser binary when the installed Google Chrome channel works.
+- [x] S10.2 Verify patient and clinician flows at desktop and mobile viewports,
+  including consent, validation/loading/error states and basic accessibility.
+- [x] S10.3 Verify audio, image and transcript-correction uploads with generated
+  synthetic media; verify the API retains evidence provenance and authorization.
+- [x] S10.4 Verify clinician review, facility matching, simulated referral,
+  notifications, acceptance and journey milestones across the real local stack.
+- [x] S10.5 Verify both portals receive scoped SSE updates and unauthorized
+  patient/clinician/facility access is rejected.
+- [x] S10.6 Run one complete multimodal workflow with actual approved local model
+  inference on synthetic audio and image inputs, then validate structured fused
+  evidence. Keep this separate from mocked/browser workflow results.
+- [x] S10.7 Add GitHub Actions jobs for Python tests/Ruff, frontend build and
+  browser tests using runner-installed Google Chrome; do not expose services.
+- [x] S10.8 Verify ARM64 Compose health/migrations and document host Metal vs
+  container constraints and reproducible startup/test/demo steps.
+- [ ] S10.9 Check GRID3 source and license, then import a pinned dataset with
+  attribution. Official v3.0 metadata verifies CC BY but its 31.9 MiB package
+  download is currently progressing at about 10 KB/s; fictional facilities
+  remain the active demo source until download, schema review and import finish.
+- [x] S10.10 Complete security/deployment review, update docs/progress and create
+  a local verified checkpoint. No public deployment, real notifications or paid
+  APIs.
+
+**Acceptance:** desktop/mobile browser tests exercise both role portals against
+the local synthetic stack; all referral and authorization boundaries pass; SSE
+updates are observed in both portals; a separate actual-model run validates
+speech and visual evidence with source IDs; CI is reproducible; Compose and data
+provenance are documented; no real patient or facility contact occurs.

@@ -304,12 +304,9 @@ fictional facility match, consent, referral acceptance, notification and journey
 milestones. Both development servers return HTTP 200 on loopback; Swagger and
 the Vite-origin CORS preflight also return 200.
 
-**Remaining Stage 9 verification:** no browser automation tool is available in
-this environment, so actual browser navigation, responsive breakpoints,
-accessibility interaction and microphone/camera behavior have not been directly
-reviewed. Keep the stage open until that manual review is complete. No model
-inference is wired to the frontend; upload handling and transcript corrections
-remain explicit, and the UI states this limitation.
+Stage 9 browser verification is completed under Stage 10 below. No model
+inference is wired to the browser intake; uploaded media and transcript
+corrections remain visibly separate from the native model workflow.
 
 ## Approved model follow-through after Stage 5
 
@@ -327,3 +324,51 @@ paths. Final native verification passed on the M5 outside the sandbox, with
 metrics above. Default tests remain model-free and skip all four native checks.
 The downloaded weights, converted weights, converter source and HF cache remain
 ignored and untracked.
+
+## Stage 10: full-stack verification and deployment readiness
+
+Added project-local Playwright desktop/mobile projects using installed Google
+Chrome (`channel: "chrome"`), with no browser binary download. Synthetic WAV and
+PNG inputs drive patient intake, Pidgin selection, transcript correction,
+clarification, professional review, fictional facility matching, referral
+notification/acceptance and en-route/arrived/admitted milestones. Assertions
+cover patient/clinician/facility SSE updates, role boundaries, accessible API
+error feedback, browser console errors and mobile horizontal overflow. Ignored
+screenshots are stored under `frontend/test-results/screenshots/`.
+
+Added a macOS GitHub Actions workflow for locked Python dependency sync, Pytest,
+Ruff, npm install/build and Playwright. CI uses a clean SQLite schema and
+fictional seeds so it requires neither Docker nor model artifacts. Local
+browser tests use the PostgreSQL Compose service. The ARM64 database container
+was healthy, Alembic migrations applied, fictional fixtures seeded and no
+external notifications sent. Metal inference remains a host-only task; the
+database container does not provide Apple Metal.
+
+The actual native synthetic audio/text/image workflow passed through Whisper
+Small, Qwen3.5-2B and MedGemma 1.5 4B, with validated transcript correction,
+structured evidence provenance, fusion, clarification/resumption, model unload
+and professional-review-required output while urgency remained unassessed.
+Measured latencies were 1,308.5 ms, 6,871.8 ms and 13,639.6 ms respectively.
+Process peak RSS values were 789,463,040 bytes after Whisper and a cumulative
+1,875,836,928 bytes after Qwen and MedGemma; this is process high-water RSS, not
+isolated per-model peak memory. This is an engineering smoke check, not clinical
+validation. The Playwright/API workflow is mocked with respect to AI inference.
+
+GRID3 Nigeria Health Facilities v3.0 official HDX metadata identifies CC BY
+licensing and 23-state-plus-FCT coverage that excludes Lagos. Its official
+31.9 MiB GeoPackage download is progressing unusually slowly (around 10 KB/s),
+so field/schema review and an attributed import remain incomplete. The fictional
+facility workflow is still used and is labeled simulated. The newer v4.0 listing
+was not imported because verifiable use terms were not available in the reviewed
+metadata. No GRID3 data is committed.
+
+**Current Stage 10 verification:** Python suite 78 passed, 11 optional skips;
+Ruff, `uv lock --check`, and frontend production build passed. All 4 Playwright
+desktop/mobile journey and accessible failure-state tests passed. Live
+PostgreSQL integration passed 8/8, and Alembic found no schema drift. API health,
+status, Swagger, and Vite returned on loopback and both app servers remain
+running. A sandboxed Chrome attempt failed because the sandbox could not manage
+browser processes; the authorized local run passed on the same installed Chrome
+binary. No browser binary or model framework was downloaded for Stage 10. GRID3
+v3.0 use terms are verified, but its very slow 31.9 MiB download has not yet
+finished, so schema review and dataset import remain the sole open Stage 10 item.

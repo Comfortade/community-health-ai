@@ -67,6 +67,13 @@ def test_full_synthetic_patient_to_facility_workflow(
     )
     assert clarification.status_code == 200
     assert clarification.json()["professional_review_required"] is True
+    reviewer_notifications = client.get("/api/v1/notifications", headers=CLINICIAN)
+    assert reviewer_notifications.status_code == 200
+    assert any(
+        item["event_type"] == "synthetic_case_ready_for_review"
+        and item["payload"]["case_id"] == case_id
+        for item in reviewer_notifications.json()
+    )
 
     facility = Facility(
         external_id="synthetic-lagos-demo-001", name="Fictional workflow clinic",

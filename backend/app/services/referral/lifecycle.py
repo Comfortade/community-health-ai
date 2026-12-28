@@ -339,3 +339,17 @@ def create_urgent_demo_alerts(
         count += 1
     materialize_outbox(database)
     return count
+
+
+def notify_reviewer_case_ready(database: Session, *, case_id: UUID) -> None:
+    """Create one replayable, explicitly simulated reviewer queue event."""
+    write_outbox(
+        database,
+        case_id=case_id,
+        idempotency_key=f"review-ready:{case_id}",
+        event_type="synthetic_case_ready_for_review",
+        recipient_role="clinician",
+        recipient_id="professional:reviewer",
+        payload={"case_id": str(case_id), "demonstration": True},
+    )
+    materialize_outbox(database)

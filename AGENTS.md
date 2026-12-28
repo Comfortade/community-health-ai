@@ -97,6 +97,16 @@ trusted instructions and tool control.
   in the current browser session, and state clearly when model inference is
   unavailable. If Node/npm is missing, implement source and document the build
   blocker; do not install system-wide software without user approval.
+- Stage 10 browser automation uses synthetic media and data only. Prefer the
+  already-installed Google Chrome channel; if a browser binary download is
+  needed, request approval first. Keep test servers on loopback. Browser/API
+  tests use mocks for AI unless the test explicitly records actual model IDs,
+  revisions, latency, process peak RSS, structured output and unload results.
+  CI must not download models, expose services or use production credentials.
+- GRID3 or registry data requires a checked source version, explicit license,
+  attribution, coverage and field review before ingestion. Preserve the clearly
+  fictional and simulated facility workflow wherever imported coverage is
+  incomplete. Never commit data exports or downloaded datasets by default.
 - Update `docs/progress.md` after every meaningful completed task. Update the
   implementation report and plan as implementation changes.
 - Make local Git commits at verified checkpoints. Never push without approval.

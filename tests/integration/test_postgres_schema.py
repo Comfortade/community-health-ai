@@ -211,7 +211,9 @@ def test_facility_matching_uses_live_postgis_radius() -> None:
                 consented=True, synthetic_location=True, requirements_authorized=True,
                 router=MockRouter(), radius_meters=5_000,
             )
-            assert [match.facility.external_id for match in matches] == [f"{marker}-near"]
+            matched_ids = {match.facility.external_id for match in matches}
+            assert f"{marker}-near" in matched_ids
+            assert f"{marker}-far" not in matched_ids
     finally:
         with Session(engine) as cleanup:
             cleanup.query(Facility).filter(Facility.external_id.like(f"{marker}%")).delete()

@@ -82,6 +82,41 @@ The Vite app binds to `http://127.0.0.1:5173` and calls the API at
 address. Validate the production bundle with `npm run build`. Never expose the
 development server publicly.
 
+For repeatable end-to-end tests, keep the API and Vite running on those loopback
+ports, seed the fictional facilities, then run:
+
+```sh
+.venv/bin/python scripts/seed_demo_facilities.py
+cd frontend
+npm run test:e2e
+```
+
+The Playwright suite uses installed Google Chrome (`channel: "chrome"`) at
+desktop (1365×900) and mobile (390×844) viewports. It generates synthetic WAV
+and PNG inputs, drives patient/clinician/facility portals through review,
+referral and journey events, checks SSE updates and role boundaries, and saves
+screenshots and traces under ignored `frontend/test-results/`. No Playwright
+browser download is needed when Google Chrome is installed. GitHub Actions runs
+the journey on macOS with installed Chrome and an isolated SQLite test database.
+
+For a clean local SQLite browser database, stop any API on port 8765, then run
+this in one shell:
+
+```sh
+mkdir -p .tools
+PYTHONPATH=backend DATABASE_URL=sqlite+pysqlite:///./.tools/browser-e2e.sqlite \
+  .venv/bin/python scripts/init_browser_test_db.py
+PYTHONPATH=backend DATABASE_URL=sqlite+pysqlite:///./.tools/browser-e2e.sqlite \
+  .venv/bin/python scripts/seed_demo_facilities.py
+PYTHONPATH=backend DATABASE_URL=sqlite+pysqlite:///./.tools/browser-e2e.sqlite \
+  UPLOAD_STORAGE_DIR=.tools/browser-e2e-uploads \
+  .venv/bin/python -m uvicorn app.main:app --app-dir backend \
+  --host 127.0.0.1 --port 8765
+```
+
+Run `npm run dev -- --host 127.0.0.1 --port 5173` in `frontend` in a second
+shell, then `npm run test:e2e`. Demo tokens are local synthetic placeholders.
+
 ## Stage 7: urgency and facility matching foundation
 
 Clinical urgency is represented separately from suspected injury categories:
@@ -92,13 +127,17 @@ protocol trace and requires an override reason when changing an existing value.
 
 Facility matching uses source-labelled records and PostGIS radius search. The
 idempotent importer accepts a user-provided CSV plus explicit column mappings.
-For Nigeria Health Facility Registry data, obtain permitted access and an export
-from the [official registry](https://hfr.fmohconnect.gov.ng/) first; do not bypass access controls. Use the
-fictional seed facilities with `.venv/bin/python scripts/seed_demo_facilities.py`
-until permitted data is available. Unknown capability and availability remain
-unknown. Seeded capacity is simulated. OSRM routing refuses locations unless
-the caller explicitly labels them synthetic; automated tests use a mock router.
-Real patient coordinates are not sent to external routing.
+[GRID3 Nigeria Health Facilities v3.0](https://data.humdata.org/dataset/a1e3e4bc-3699-4fe1-bd17-b38f4e7108d2)
+is a candidate open dataset; official HDX metadata labels it CC BY and
+describes 23 states plus FCT, excluding Lagos. Its
+31.9 MiB GeoPackage is being fetched from the official resource for schema review
+and a reproducible import. Until download and validation complete, the demo uses
+fictional, explicitly simulated facilities. The newer v4.0 listing is not
+treated as imported because its dataset page did not expose verifiable terms in
+this review. Facility capabilities and availability remain unknown unless
+source data reports them. OSRM routing refuses locations unless explicitly
+synthetic; automated tests use a mock router. Real patient coordinates are not
+sent to external routing.
 
 ## Stage 8: simulated referral and notifications
 
@@ -197,17 +236,35 @@ resumes by case ID, retrieves approved content and flags professional review.
 Urgency remains `unassessed`; retrieval has no authoritative corpus yet. Local
 embedding inference and pgvector persistence are verified with synthetic text.
 
-## Current scope
+## Native Apple Silicon inference
 
-Stages 1–8 provide the backend, local model and embedding integration, persistent
-PostGIS/pgvector, clinician-supported urgency, synthetic facility matching, and
-consent-aware simulated referral/notification APIs. Stage 9 adds the React portals.
-Stage 9 production build and a synthetic end-to-end API workflow pass. The
-development UI and API respond on loopback. A manual browser review of screen
-navigation, responsive layouts, accessibility and media capture is still pending.
-Urgency can only be assigned by a clinician or explicit synthetic scenario; no
-autonomous triage, real hospital contact, paid API or public deployment is
-allowed. Use synthetic patient information only.
+Native inference runs on the macOS host with Apple Silicon and Metal. The
+PostgreSQL Compose service is Linux ARM64 and has no Metal access; do not run
+these models inside that container. Models are cached locally and loaded one at
+a time. For the verified full synthetic audio/text/image workflow (which uses
+`say` and `afconvert` to generate speech and a generated geometric image):
+
+```sh
+CHAI_WHISPER_EN_MLX_PATH=.tools/native-mlx/english-whisper \
+  .venv/bin/python scripts/native_multimodal_workflow.py
+```
+
+It uses actual Whisper Small, Qwen3.5-2B and MedGemma 1.5 4B inference, records
+model latency and process peak RSS, unloads models sequentially, fuses evidence
+and resumes the review workflow. The measured process peak is cumulative across
+sequential model loads, not an isolated per-model maximum. These are engineering
+smoke checks, not medical validation. Mocked API/browser workflows are separate
+and do not run these models.
+
+## Current scope and limitations
+
+Stages 1–9 provide the backend, approved model adapters, workflow, responsive
+patient/clinician/facility portals, PostGIS/pgvector storage and simulated
+referral lifecycle. Stage 10 verifies desktop/mobile browser journeys, SSE,
+authorization boundaries, native multimodal inference, CI and Compose. Urgency
+remains unassessed unless set by a clinician in this synthetic demo. Demo tokens
+are not production identity. No real hospital contact, emergency dispatch,
+paid API or public deployment is included. Use synthetic patient information.
 
 ## Development recovery
 

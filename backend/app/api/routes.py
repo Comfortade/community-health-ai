@@ -64,6 +64,7 @@ from app.services.referral.lifecycle import (
     create_urgent_demo_alerts,
     decline_referral,
     materialize_outbox,
+    notify_reviewer_case_ready,
     update_journey,
 )
 from app.services.retrieval.search import RetrievalResult
@@ -288,6 +289,8 @@ def _process_case_observations(
         )
     )
     database.add(case)
+    if case.assessment_status is CaseStatus.READY_FOR_PROFESSIONAL_REVIEW:
+        notify_reviewer_case_ready(database, case_id=case.id)
     database.commit()
 
     return CaseWorkflowResponse(
@@ -775,7 +778,7 @@ def professional_case_queue(
         )
     else:
         raise HTTPException(status_code=403, detail="professional account required")
-    cases = list(database.scalars(statement.distinct()))
+    cases = list({case.id: case for case in database.scalars(statement)}.values())
     result = []
     for case in cases:
         clinical_urgency = (
@@ -1002,6 +1005,8 @@ def list_notifications(
     """Return replayable notifications scoped to the signed-in demo account."""
     if principal.role == "patient":
         role, recipient = "patient", principal.subject
+    elif principal.role == "clinician":
+        role, recipient = "clinician", principal.subject
     elif principal.role == "professional" and principal.facility_id:
         role, recipient = "facility", principal.facility_id
     else:
@@ -1029,6 +1034,8 @@ def notification_events(
     """Stream scoped notifications and recover events after Last-Event-ID."""
     if principal.role == "patient":
         role, recipient = "patient", principal.subject
+    elif principal.role == "clinician":
+        role, recipient = "clinician", principal.subject
     elif principal.role == "professional" and principal.facility_id:
         role, recipient = "facility", principal.facility_id
     else:
@@ -1054,7 +1061,7 @@ def notification_events(
                 payloads = [(row.sequence, row.event_type, row.payload) for row in rows]
             if not payloads:
                 yield ": keep-alive\n\n"
-                time.sleep(10)
+                time.sleep(1)
                 continue
             for sequence, event_type, payload in payloads:
                 cursor = sequence
