@@ -283,13 +283,15 @@ and do not run these models.
 
 ## Current scope and limitations
 
-Stages 1–11 implement guest sessions, patient-focused multimodal intake,
+Stages 1–11 implement guest sessions requiring a name and age choice,
+patient-focused multimodal intake,
 local-first approved-model inference, consented location selection, imported
 GRID3 v4 facilities, clinician review and simulated referral updates. The
 complete mock browser journey passed in desktop/mobile Chrome; native checks
 and a separate actual-model multimodal run are documented in
 `docs/implementation_report.md`. The PostGIS database contains GRID3 v4 records
-with v3 preserved as fallback. The map’s external tiles may be unavailable
+with v3 preserved as fallback. Patients can choose “Prefer not to answer” for
+age. The map’s external tiles may be unavailable
 offline. Pidgin copy still needs native-speaker review, and Safari/iOS recording
 and camera flows still need manual verification. Urgency remains unassessed
 unless a clinician assigns it in the synthetic demo. No real hospital contact,

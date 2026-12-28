@@ -124,9 +124,15 @@ function LoginPage(props: {
       props.onLogin({ role: props.role, token: props.token.trim() });
       return;
     }
+    if (!name.trim() || !age) {
+      setError("Enter a name and choose an age range, or select “Prefer not to answer.”");
+      return;
+    }
     setBusy(true); setError("");
     try {
-      const session = await new ApiClient("").createGuestSession(name.trim(), age || null, language);
+      const session = await new ApiClient("").createGuestSession(
+        name.trim(), age === "prefer_not_to_answer" ? null : age, language,
+      );
       props.onLogin({ role: "patient", token: "", language, patientId: session.patient_id });
     } catch (caught) { setError(message(caught)); }
     finally { setBusy(false); }
@@ -140,11 +146,15 @@ function LoginPage(props: {
         <h1 id="login-heading">Welcome</h1>
         <p>Demonstration mode · Synthetic information only</p>
         {props.role === "patient" ? <>
-          <label htmlFor="preferred-name">First name or preferred name (optional)</label>
-          <input id="preferred-name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
-          <label htmlFor="age-group">Age</label>
-          <select id="age-group" value={age} onChange={(event) => setAge(event.target.value)}>
-            <option value="">Unknown / prefer not to answer</option><option value="child">Under 13</option>
+          <label htmlFor="preferred-name">First name or preferred name (required)</label>
+          <input id="preferred-name" value={name} maxLength={80} autoComplete="given-name"
+            required aria-required="true" onChange={(event) => setName(event.target.value)} />
+          <label htmlFor="age-group">Age range or preference (required)</label>
+          <select id="age-group" value={age} required aria-required="true"
+            onChange={(event) => setAge(event.target.value)}>
+            <option value="">Choose an age range</option>
+            <option value="prefer_not_to_answer">Prefer not to answer</option>
+            <option value="child">Under 13</option>
             <option value="adolescent">13–17</option><option value="adult">18–64</option><option value="older_adult">65 or older</option>
           </select>
           <label htmlFor="preferred-language">Preferred language</label>

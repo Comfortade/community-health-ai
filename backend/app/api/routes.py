@@ -106,8 +106,16 @@ def create_guest_session(
     if language not in {"en", "pcm"}:
         raise HTTPException(status_code=422, detail="choose English or Nigerian Pidgin")
     name = payload.get("preferred_name")
-    if name is not None and (not isinstance(name, str) or len(name.strip()) > 80):
-        raise HTTPException(status_code=422, detail="preferred name must be at most 80 characters")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 80:
+        raise HTTPException(
+            status_code=422,
+            detail="enter a first name or preferred name of at most 80 characters",
+        )
+    if "age_group" not in payload:
+        raise HTTPException(
+            status_code=422,
+            detail="choose an age group or explicitly prefer not to answer",
+        )
     age_group = payload.get("age_group")
     if age_group not in {None, "child", "adolescent", "adult", "older_adult"}:
         raise HTTPException(status_code=422, detail="age group is invalid")

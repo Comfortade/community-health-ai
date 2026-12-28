@@ -386,7 +386,9 @@ facility occurred.
 
 ### Implemented
 
-- Account-free onboarding creates opaque, expiring and revocable guest sessions.
+- Account-free onboarding requires a first/preferred name and an age-group
+  choice; patients can explicitly choose “Prefer not to answer.” It creates
+  opaque, expiring and revocable guest sessions.
   The API stores only a digest, uses an HttpOnly/SameSite cookie, and binds case
   access to that guest. Professional login and facility scope checks remain
   separate. No patient token is put in frontend code or URLs.

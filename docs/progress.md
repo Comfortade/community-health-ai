@@ -750,3 +750,22 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   corresponding manual-review items in `docs/implementation_plan.md` and this
   checkpoint. Current verified local endpoints remain at `127.0.0.1:5173`,
   `127.0.0.1:8765` and Swagger at `127.0.0.1:8765/docs`.
+
+## Guest onboarding required fields update
+
+- Name is now required and trimmed before session creation. Age requires a
+  deliberate choice among the available ranges or “Prefer not to answer”; the
+  no-answer choice is represented as a null age group after explicit selection.
+- The frontend blocks incomplete submission and gives an accessible validation
+  message. The API also rejects blank/missing names and a missing age choice.
+- Updated the existing browser journey labels/selections and API fixture payloads.
+  No automated test suite was run for this UI/API validation change.
+- Files modified: `frontend/src/App.tsx`, `frontend/e2e/portals.spec.ts`,
+  `backend/app/api/routes.py`, `tests/test_api.py`, `AGENTS.md`, `README.md`,
+  `docs/implementation_plan.md`, `docs/implementation_report.md` and this file.
+- Dependencies and models added: none.
+- Active task: none. FastAPI was restarted with the updated route in local
+  inference mode; API health and status and the Vite landing route responded on
+  loopback. No test suite was run for this focused validation change.
+- Exact next action: refresh `http://127.0.0.1:5173` and verify onboarding asks
+  for a name plus an age choice, including “Prefer not to answer.”

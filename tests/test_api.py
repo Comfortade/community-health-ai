@@ -108,7 +108,14 @@ def test_guest_session_is_httponly_revocable_and_case_scoped(client: TestClient)
     assert recovered.json()["complaint"] == "My hand hurts"
     assert "token" not in recovered.json()
 
-    second = guest.post("/api/v1/guest-sessions", json={"preferred_language": "en"})
+    second = guest.post(
+        "/api/v1/guest-sessions",
+        json={
+            "preferred_name": "Guest two",
+            "age_group": None,
+            "preferred_language": "en",
+        },
+    )
     other = TestClient(client.app)
     other.cookies.update(second.cookies)
     assert other.get(case_path).status_code == 404

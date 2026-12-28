@@ -9,7 +9,8 @@ async function signIn(page: Page, role: "patient" | "clinician" | "facility") {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
   if (role === "patient") {
-    await page.getByLabel("First name or preferred name (optional)").fill("Ama");
+    await page.getByLabel("First name or preferred name (required)").fill("Ama");
+    await page.getByLabel("Age range or preference (required)").selectOption("adult");
     await page.getByLabel("Preferred language").selectOption("pcm");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.getByRole("heading", { name: "How we fit help you today?" })).toBeVisible();
