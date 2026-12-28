@@ -599,7 +599,10 @@ workflows`).
 
 - S10.9: retrieve and inspect the licensed GRID3 v3.0 GeoPackage before adding
   a reproducible importer. Transfer has been unusually slow, around 10 KB/s.
-  This version covers 23 states and FCT but excludes Lagos.
+  Byte-range support was confirmed, and `scripts/download_grid3_ranges.py` now
+  resumes the saved prefix using eight verified parallel ranges. The 10.8 MB
+  prefix plus range parts are under `.tools/datasets/`; current downloader
+  session is 81358. This version covers 23 states and FCT but excludes Lagos.
 
 ### Pending tasks
 
@@ -615,7 +618,8 @@ workflows`).
 
 - Added `.github/workflows/ci.yml`, `frontend/e2e/portals.spec.ts`,
   `frontend/playwright.config.ts`, `scripts/init_browser_test_db.py`, and
-  `scripts/native_multimodal_workflow.py`.
+  `scripts/native_multimodal_workflow.py`. Added
+  `scripts/download_grid3_ranges.py` to resume the authorized GRID3 transfer.
 - Modified `.gitignore`, frontend `package.json`/lock and SSE UI handling;
   backend notification lifecycle/API, approved MedGemma adapter revision and
   synthetic workflow tests; README, `AGENTS.md`, implementation plan, report
@@ -652,9 +656,10 @@ workflows`).
 ### Blockers
 
 - GRID3 transfer is progressing at about 10 KB/s. Source metadata verifies CC BY
-  for v3.0, but the local 31.9 MiB file was only 8,036,352 bytes at the last
-  check and has not completed schema validation or import. Transfer remains
-  active under session 92870.
+  for v3.0, but the assembled 31.9 MiB file is still incomplete and has not
+  completed schema validation or import. Re-run
+  `.venv/bin/python scripts/download_grid3_ranges.py` to reuse complete ranges
+  and resume the preserved file if the current session is interrupted.
 - No public deployment or production identity exists by design. Demo role
   tokens are placeholders and are not suitable outside local synthetic use.
 

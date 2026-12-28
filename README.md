@@ -139,6 +139,11 @@ source data reports them. OSRM routing refuses locations unless explicitly
 synthetic; automated tests use a mock router. Real patient coordinates are not
 sent to external routing.
 
+To resume or start the official v3.0 download, run
+`.venv/bin/python scripts/download_grid3_ranges.py`. It preserves the existing
+partial file, requests verified byte ranges from the HDX resource in parallel,
+and keeps both completed data and temporary ranges below ignored `.tools/`.
+
 ## Stage 8: simulated referral and notifications
 
 Run `scripts/seed_demo_facilities.py` after database migrations to add fictional
