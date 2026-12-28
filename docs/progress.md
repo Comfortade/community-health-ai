@@ -60,9 +60,8 @@ Updated: 2026-12-28
 
 ## Currently active task
 
-- Approved model continuation: finish documentation and create the verified
-  local checkpoint. The MedGemma model is cached; Metal inference remains
-  unavailable in this session.
+- None within approved model follow-through M6.1–M6.6. The MedGemma conversion
+  is cached and verified; Metal inference remains unavailable in this session.
 
 ## Pending tasks
 
@@ -190,6 +189,18 @@ Updated: 2026-12-28
   stalled at 145 KB; after preserving the partial cache and retrying through
   standard HTTP (`HF_HUB_DISABLE_XET=1`, one worker), it completed. `hf cache
   verify` checked all 14 files.
+- Model follow-through M6.1–M6.5 completed: the user personally completed
+  Hugging Face browser authentication; no credential was entered in chat or
+  placed in the repository. Authenticated dry runs verified the exact source
+  MedGemma revision `91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b`, including its
+  config and both 5.0/3.6 GB shards. The pinned 4-bit conversion downloaded and
+  verified. Added an opt-in synthetic-image MedGemma smoke test. Full suite:
+  62 passed, 3 skipped; Ruff and `uv lock --check` passed. `mlx.core` failed to
+  load because the session reports no Metal device, so inference is unverified.
+- Model follow-through M6.6 completed and committed as `c7bceef`
+  (`feat: add verified MedGemma local model path`). Updated model provenance,
+  progress/report docs, README smoke-test instructions and the recovery plan.
+  No credentials or model weights were committed.
 
 ## Files created or modified
 
@@ -303,8 +314,8 @@ Updated: 2026-12-28
 
 ## Exact next action
 
-Inspect the M6 docs/test diff and create the local checkpoint. The API server
-remains running on `127.0.0.1:8765` for Swagger inspection. Preserve all `.tools/`
-caches. Do not claim model inference: this session has no Metal. PostgreSQL
-checkpointer durability still needs a PostgreSQL service before it can be
-claimed.
+The approved model follow-through is complete. The API server remains running on
+`127.0.0.1:8765` for Swagger inspection. Preserve all `.tools/` caches. Do not
+claim model inference: this session has no Metal. A Metal-enabled local smoke
+test is the next model-validation action; PostgreSQL checkpointer durability
+still needs a PostgreSQL service before it can be claimed.

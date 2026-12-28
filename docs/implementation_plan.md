@@ -152,7 +152,7 @@ documentation accurately distinguishes implemented, simulated and blocked work.
   opt-in local test; keep both out of default model-free CI.
 - [x] M6.5 Run the full suite and Ruff; run model smoke tests only if this session
   has Metal access. Record inference as unverified otherwise.
-- [ ] M6.6 Update model/progress/report docs and create a local checkpoint. Do not
+- [x] M6.6 Update model/progress/report docs and create a local checkpoint. Do not
   stage credentials, caches or model weights.
 
 **Acceptance:** authenticated access and pinned artifact provenance are recorded;
