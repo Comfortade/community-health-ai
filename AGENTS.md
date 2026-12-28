@@ -81,6 +81,12 @@ trusted instructions and tool control.
   clinician or explicit synthetic fixture; facility/capacity/referral data are
   simulated until permitted source data is provided; no real hospital contact,
   paid API or public deployment.
+- The Stage 7 protocol engine intentionally contains no clinical rules. Keep
+  rule configuration/version, evidence and override reasons in audit traces.
+  Import registry CSV files only after permitted access is confirmed. Facility
+  matching requires location consent and explicitly synthetic location and
+  authorized care requirements. External OSRM requests are limited to demo
+  coordinates; use the routing mock in tests.
 - Update `docs/progress.md` after every meaningful completed task. Update the
   implementation report and plan as implementation changes.
 - Make local Git commits at verified checkpoints. Never push without approval.

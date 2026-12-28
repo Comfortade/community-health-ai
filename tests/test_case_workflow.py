@@ -40,7 +40,7 @@ def test_graph_pauses_for_missing_information_then_resumes_by_case_id() -> None:
 
     assert first["workflow_status"] == "awaiting_clarification"
     assert first["clarification_attempts"] == 1
-    assert first["provisional_urgency"] == "unassessed"
+    assert first["clinical_urgency"] == "unassessed"
 
     resumed = graph.invoke(
         {
@@ -56,7 +56,7 @@ def test_graph_pauses_for_missing_information_then_resumes_by_case_id() -> None:
     assert len(resumed["observations"]) == 3
     assert resumed["missing_information"] == []
     assert resumed["professional_review_required"] is True
-    assert resumed["provisional_urgency"] == "unassessed"
+    assert resumed["clinical_urgency"] == "unassessed"
 
 
 def test_graph_bounds_clarification_loops_and_routes_to_review() -> None:
@@ -79,7 +79,7 @@ def test_graph_bounds_clarification_loops_and_routes_to_review() -> None:
     state = graph.invoke({"incoming_observations": []}, config)
     assert state["workflow_status"] == "ready_for_professional_review"
     assert state["professional_review_required"] is True
-    assert state["provisional_urgency"] == "unassessed"
+    assert state["clinical_urgency"] == "unassessed"
 
 
 def test_graph_routes_conflicting_observations_to_clarification() -> None:

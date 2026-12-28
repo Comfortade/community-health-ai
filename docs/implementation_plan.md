@@ -197,29 +197,31 @@ check passed, and the default suite passed 64 with 8 expected skips.
 
 ## Stage 7 — Triage support and facility matching
 
-- [ ] S7.1 Add a clinical urgency enum distinct from injury categories. Only a
+- [x] S7.1 Add a clinical urgency enum distinct from injury categories. Only a
   clinician action or explicitly synthetic fixture may assign assessed urgency.
-- [ ] S7.2 Define a protocol-engine interface, immutable/versioned configuration,
+- [x] S7.2 Define a protocol-engine interface, immutable/versioned configuration,
   rule and evidence trace records, and clinician override/audit path. No clinical
   rules are supplied until clinically authored and validated.
-- [ ] S7.3 Add facility records for identifiers, type, WGS84 point, address,
+- [x] S7.3 Add facility records for identifiers, type, WGS84 coordinates, address,
   reported capabilities, emergency services, tri-state availability, source,
   verification time and simulation flag.
-- [ ] S7.4 Add an idempotent configurable CSV importer for user-provided permitted
+- [x] S7.4 Add an idempotent configurable CSV importer for user-provided permitted
   Nigeria Health Facility Registry exports; document manual access steps. Never
   bypass registry controls. Seed clearly fictional demo facilities only.
-- [ ] S7.5 Implement OSRM adapter and routing mock; avoid transmitting patient
+- [x] S7.5 Implement OSRM adapter and routing mock; avoid transmitting patient
   coordinates to external services. Use PostGIS for nearby facility queries.
-- [ ] S7.6 Match by consented demo location and clinician-confirmed or synthetic
+- [x] S7.6 Match by consented demo location and clinician-confirmed or synthetic
   requirements; filter known capabilities, retain unknown states, rank distance
   and travel estimate, and explain match/limitations.
-- [ ] S7.7 Test unknown capabilities/availability, unavailable facilities,
+- [x] S7.7 Test unknown capabilities/availability, unavailable facilities,
   geospatial ordering, routing failures and synthetic matching.
-- [ ] S7.8 Update docs/progress, verify and commit locally.
+- [x] S7.8 Update docs/progress, verify and commit locally.
 
 **Acceptance:** only synthetic or permitted registry facility rows are used;
 unknown is distinct from unavailable; match results have source/time/simulation
 labels and reasons; routing tests use mocks and no external coordinates.
+S7.1–S7.8 passed; 69 portable tests passed with 9 expected skips, all 6 live
+PostgreSQL integration checks passed, and Alembic drift check/Ruff passed.
 
 ## Stage 8 — Notifications and patient journey
 

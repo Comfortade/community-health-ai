@@ -57,9 +57,9 @@ exposes no Metal device. Model outputs are evidence for review, not diagnoses.
 | --- | --- |
 | `services/intake` | Normalize patient-provided descriptions and maintain intake state. |
 | `services/multimodal` | Define modality adapters and produce structured evidence with provenance. |
-| `services/triage` | Later provide provisional urgency support with explicit human review. |
+| `services/triage` | Versioned no-rules protocol boundary and explicit clinician urgency assignment. |
 | `services/retrieval` | Retrieve approved guidance and facility information using keyword and vector methods. |
-| `services/referral` | Later coordinate simulated referral records; no real dispatch. |
+| `services/referral` | Permitted CSV import, synthetic-safe spatial match and routing abstraction; referral lifecycle follows in Stage 8. |
 | `services/notifications` | Later emit simulated notifications; no external recipients. |
 | `db` and `models` | SQLAlchemy engine/session and persisted domain records. |
 | `api` and `schemas` | Versioned HTTP contracts and validation. |
@@ -107,8 +107,9 @@ and optional live connectivity checks are separated and marked.
 5. The LangGraph workflow validates input and model output, fuses evidence,
    retrieves, pauses for bounded clarification and resumes by case ID. It records
    review routing and keeps urgency `unassessed`.
-6. Stage 7 adds human-confirmed urgency and synthetic facility matching with
-   PostGIS and an injectable OSRM adapter. Stage 8 adds simulated referrals,
+6. Stage 7 adds distinct urgency values, a versioned no-rules protocol boundary,
+   auditable human assignment and synthetic facility matching with PostGIS and
+   an injectable OSRM adapter. Stage 8 adds simulated referrals,
    journey state and outbox/SSE; Stage 9 adds the React/TypeScript portals.
    No real dispatch or external recipient is connected.
 7. REST endpoints are implemented. Server-Sent Events remain planned.

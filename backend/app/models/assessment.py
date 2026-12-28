@@ -8,7 +8,7 @@ from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
-from app.models.enums import AssessmentReviewStatus, ProvisionalUrgency
+from app.models.enums import AssessmentReviewStatus, ClinicalUrgency
 from app.models.patient import enum_values
 
 if TYPE_CHECKING:
@@ -50,17 +50,18 @@ class Assessment(Base):
         nullable=False,
         default=AssessmentReviewStatus.PENDING,
     )
-    provisional_urgency: Mapped[ProvisionalUrgency] = mapped_column(
+    clinical_urgency: Mapped[ClinicalUrgency] = mapped_column(
         Enum(
-            ProvisionalUrgency,
-            name="provisional_urgency",
+            ClinicalUrgency,
+            name="clinical_urgency",
             native_enum=False,
             create_constraint=True,
+            length=32,
             values_callable=enum_values,
         ),
         nullable=False,
-        default=ProvisionalUrgency.UNASSESSED,
-        server_default=ProvisionalUrgency.UNASSESSED.value,
+        default=ClinicalUrgency.UNASSESSED,
+        server_default=ClinicalUrgency.UNASSESSED.value,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False

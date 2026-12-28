@@ -5,10 +5,18 @@ from math import sqrt
 from uuid import uuid4
 
 import pytest
-from app.models import KnowledgeSectionRecord, KnowledgeSourceRecord, Patient, PatientCase
+from app.models import (
+    Facility,
+    FacilityAvailability,
+    KnowledgeSectionRecord,
+    KnowledgeSourceRecord,
+    Patient,
+    PatientCase,
+)
 from app.models.enums import EvidenceModality
 from app.services.multimodal.fusion import EvidenceObservation, ObservationState
 from app.services.orchestration.workflow import build_case_workflow
+from app.services.referral.facilities import MockRouter, match_facilities
 from app.services.retrieval.postgres import PostgresKnowledgeRepository
 from langgraph.checkpoint.postgres import PostgresSaver
 from sqlalchemy import create_engine, text
@@ -161,5 +169,41 @@ def test_postgres_vector_repository_and_checkpoint_reopen() -> None:
     finally:
         with Session(engine) as cleanup:
             cleanup.query(KnowledgeSourceRecord).filter_by(id=source_id).delete()
+            cleanup.commit()
+        engine.dispose()
+
+
+@pytest.mark.postgresql
+def test_facility_matching_uses_live_postgis_radius() -> None:
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("set TEST_DATABASE_URL to run the PostGIS facility search")
+    engine = create_engine(database_url, pool_pre_ping=True)
+    marker = f"synthetic-postgis-{uuid4()}"
+    try:
+        with Session(engine) as session:
+            session.add_all([
+                Facility(external_id=f"{marker}-near", name="Fictional near clinic",
+                         facility_type="clinic", latitude=6.5244, longitude=3.3792,
+                         address="synthetic", capabilities={"first_aid": "confirmed"},
+                         emergency_services="simulated", availability=FacilityAvailability.UNKNOWN,
+                         data_source="synthetic fixture", is_simulated=True),
+                Facility(external_id=f"{marker}-far", name="Fictional distant clinic",
+                         facility_type="clinic", latitude=7.5, longitude=4.5,
+                         address="synthetic", capabilities={"first_aid": "confirmed"},
+                         emergency_services="simulated",
+                         availability=FacilityAvailability.AVAILABLE,
+                         data_source="synthetic fixture", is_simulated=True),
+            ])
+            session.commit()
+            matches = match_facilities(
+                session, origin=(3.379, 6.524), required_capabilities={"first_aid"},
+                consented=True, synthetic_location=True, requirements_authorized=True,
+                router=MockRouter(), radius_meters=5_000,
+            )
+            assert [match.facility.external_id for match in matches] == [f"{marker}-near"]
+    finally:
+        with Session(engine) as cleanup:
+            cleanup.query(Facility).filter(Facility.external_id.like(f"{marker}%")).delete()
             cleanup.commit()
         engine.dispose()

@@ -8,8 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models.enums import (
     AssessmentReviewStatus,
     CaseStatus,
+    ClinicalUrgency,
     PreferredLanguage,
-    ProvisionalUrgency,
     SuspectedInjuryCategory,
 )
 
@@ -79,5 +79,5 @@ class AssessmentRead(BaseModel):
     retrieval_references: list[dict[str, object]]
     structured_summary: str | None
     review_status: AssessmentReviewStatus
-    provisional_urgency: ProvisionalUrgency
+    clinical_urgency: ClinicalUrgency
     updated_at: datetime

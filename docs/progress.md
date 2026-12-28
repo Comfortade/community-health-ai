@@ -471,3 +471,58 @@ Updated: 2026-12-28. Stage 6–9 tasks are now in the canonical plan.
   integration tests passed against the loopback-only Compose database when run
   outside the sandbox; Alembic drift check, Ruff and `uv lock --check` passed.
   Stage 6 is ready for its local commit.
+
+## Current development checkpoint
+
+Updated: 2026-12-28. Stage 6 completed and committed as `0c2cf2d`.
+
+### Completed
+
+- Stage 6: ARM64 Compose PostgreSQL/PostGIS/pgvector, live migrations, spatial
+  and vector checks, checkpoint reopen, and local E5 embeddings/retrieval.
+- Stage 7 S7.1–S7.7: separate clinical urgency enum (old labels safely become
+  `uncertain`), no-rule versioned protocol configuration and audit trace,
+  facility model, permission-gated idempotent CSV import, synthetic fixture
+  seeding script, PostGIS radius match, synthetic-only OSRM/mock routing, and
+  matching reasons/limitations.
+
+### Currently active task
+
+- Stage 7 is verified and ready for local commit. Then start Stage 8 S8.1 with
+  separate persisted referral and patient-journey state plus audit events.
+
+### Pending tasks
+
+- Stage 8 S8.1–S8.8: persisted referral and journey transitions, consent,
+  transactional outbox and notifications, role/facility authorization, REST and
+  SSE replay, synthetic immediate/urgent alerts, audit events and concurrency
+  tests.
+- Stage 9 S9.1–S9.6: Vite/React/TypeScript patient and professional portals,
+  synthetic demo authentication, accessibility/responsive layouts and full
+  simulated workflow verification.
+- Registry CSV remains a manual user action; no registry data is present.
+
+### Files created or modified in Stage 7
+
+- Added `backend/app/models/facility.py`, `backend/app/services/triage/protocol.py`,
+  `backend/app/services/referral/facilities.py`, migration
+  `b8da0fa2791c_clinical_urgency_and_facility_support.py`,
+  `scripts/seed_demo_facilities.py`, and protocol/facility unit and Postgres
+  integration tests.
+- Updated urgency references in backend and tests, plus AGENTS, README,
+  architecture, implementation plan, report and this progress file.
+
+### Dependencies, models, test results, blockers
+
+- No dependencies or models were installed/downloaded in Stage 7. No registry
+  data was downloaded.
+- Stage 6 verified results remain 64 passed, 8 skipped; 5 PostgreSQL integration
+  tests passed. Stage 7 final portable suite: 69 passed, 9 skipped. Ruff and lock
+  check passed. All 6 PostgreSQL integration checks passed, including live
+  PostGIS facility-radius matching; Alembic drift check passed.
+- No implementation blocker. Registry import requires user-provided permitted
+  CSV data. Authentication and protected clinician endpoints remain Stage 8.
+
+### Exact next action
+
+- Commit Stage 7 locally, then start Stage 8 S8.1.

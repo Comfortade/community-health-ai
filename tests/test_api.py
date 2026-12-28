@@ -6,7 +6,7 @@ from pathlib import Path
 from uuid import UUID
 
 from app.core.config import Settings, get_settings
-from app.models import Assessment, CaseEvent, ProvisionalUrgency
+from app.models import Assessment, CaseEvent, ClinicalUrgency
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy.orm import Session
@@ -71,7 +71,7 @@ def test_patient_and_case_creation_add_default_assessment_and_event(
     assert case["suspected_injury_categories"] == ["sprains_and_strains"]
     assessment = db_session.get(Assessment, UUID(case["id"]))
     assert assessment is not None
-    assert assessment.provisional_urgency is ProvisionalUrgency.UNASSESSED
+    assert assessment.clinical_urgency is ClinicalUrgency.UNASSESSED
     events = db_session.query(CaseEvent).filter_by(case_id=UUID(case["id"])).all()
     assert len(events) == 1
     assert events[0].event_type.value == "case_created"

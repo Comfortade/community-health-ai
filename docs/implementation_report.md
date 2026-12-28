@@ -226,6 +226,34 @@ urgency assignment without invented rules and synthetic facility matching; Stage
 8 will follow with simulated consent-aware referral/outbox/SSE; Stage 9 will add
 the patient and professional frontend.
 
+## Stage 7: triage support and facility matching
+
+Implemented `ClinicalUrgency` as `unassessed`, `immediate`, `urgent`,
+`lower_assessed_urgency` and `uncertain`, separately from suspected injury
+categories. Legacy synthetic urgency labels migrate to `uncertain`; no previous
+label is semantically mapped to a new level. The versioned protocol interface
+returns `unassessed` because no clinically authored rules are configured.
+Explicit clinician or labeled fixture assignments are persisted with protocol,
+evidence, actor and override trace fields. Authentication for clinician actions
+is part of Stage 8.
+
+Added source-labelled facility records, tri-state availability and capability
+states; a configurable, permission-gated, idempotent CSV importer; fictional
+Lagos seed fixtures; PostGIS radius matching; and an injectable OSRM router.
+Matching requires explicit demo-location consent, an explicitly synthetic
+location and authorized care requirements. Unknown capability and availability
+are preserved in limitations. Unavailable facilities are excluded. OSRM rejects
+non-synthetic locations; tests use `MockRouter`. The registry action is manual:
+the user must obtain permitted registry access and provide a CSV export. No
+registry data was downloaded.
+
+**Verification:** migration and Alembic drift check passed against the local
+ARM64 PostgreSQL/PostGIS/pgvector service; PostgreSQL integration tests passed,
+including PostGIS facility radius matching and cleanup. Portable tests cover
+unknown/unavailable states, consent gates, route simulation, CSV authorization
+and idempotency, protocol no-rule behavior, and distance ranking. The updated
+default suite and Ruff results are recorded in the current progress checkpoint.
+
 ## Approved model follow-through after Stage 5
 
 The user completed Hugging Face browser authentication and gated MedGemma terms

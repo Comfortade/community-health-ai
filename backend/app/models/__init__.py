@@ -7,13 +7,17 @@ from app.models.enums import (
     AssessmentReviewStatus,
     CaseEventType,
     CaseStatus,
+    ClinicalUrgency,
     EvidenceModality,
+    FacilityAvailability,
+    PatientJourneyStatus,
     PreferredLanguage,
     ProcessingStatus,
-    ProvisionalUrgency,
+    ReferralStatus,
     SuspectedInjuryCategory,
 )
 from app.models.evidence import EvidenceItem
+from app.models.facility import Facility, ProtocolTrace
 from app.models.knowledge import KnowledgeSectionRecord, KnowledgeSourceRecord
 from app.models.patient import Patient
 from app.models.patient_case import PatientCase
@@ -25,14 +29,19 @@ __all__ = [
     "CaseEvent",
     "CaseEventType",
     "CaseStatus",
+    "ClinicalUrgency",
     "EvidenceItem",
     "EvidenceModality",
+    "Facility",
     "KnowledgeSectionRecord",
     "KnowledgeSourceRecord",
     "Patient",
     "PatientCase",
     "PreferredLanguage",
     "ProcessingStatus",
-    "ProvisionalUrgency",
+    "ProtocolTrace",
+    "FacilityAvailability",
+    "PatientJourneyStatus",
+    "ReferralStatus",
     "SuspectedInjuryCategory",
 ]

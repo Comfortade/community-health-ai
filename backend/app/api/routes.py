@@ -15,12 +15,12 @@ from app.models import (
     CaseEvent,
     CaseEventType,
     CaseStatus,
+    ClinicalUrgency,
     EvidenceItem,
     EvidenceModality,
     Patient,
     PatientCase,
     ProcessingStatus,
-    ProvisionalUrgency,
 )
 from app.schemas.case import PatientCaseCreate, PatientCaseRead
 from app.schemas.event import CaseEventRead
@@ -202,7 +202,7 @@ def _process_case_observations(
         if state["workflow_status"] == "awaiting_clarification"
         else AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW
     )
-    assessment.provisional_urgency = ProvisionalUrgency.UNASSESSED
+    assessment.clinical_urgency = ClinicalUrgency.UNASSESSED
     previous_status = case.assessment_status
     case.assessment_status = CaseStatus(state["workflow_status"])
     case.events.append(
@@ -229,7 +229,7 @@ def _process_case_observations(
         clarification_questions=assessment.clarification_questions,
         clarification_attempts=state.get("clarification_attempts", 0),
         professional_review_required=True,
-        provisional_urgency="unassessed",
+        clinical_urgency="unassessed",
     )
 
 
@@ -316,7 +316,7 @@ def get_case_assessment(
             AssessmentReviewStatus.AWAITING_CLARIFICATION,
             AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW,
         },
-        provisional_urgency="unassessed",
+        clinical_urgency="unassessed",
     )
 
 
@@ -343,7 +343,7 @@ def get_case_status(
             AssessmentReviewStatus.AWAITING_CLARIFICATION,
             AssessmentReviewStatus.REQUIRES_PROFESSIONAL_REVIEW,
         },
-        provisional_urgency="unassessed",
+        clinical_urgency="unassessed",
     )
 
 

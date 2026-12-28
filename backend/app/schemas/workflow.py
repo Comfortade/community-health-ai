@@ -27,7 +27,7 @@ class CaseWorkflowResponse(BaseModel):
     clarification_questions: list[str] = Field(default_factory=list)
     clarification_attempts: int = Field(ge=0)
     professional_review_required: bool
-    provisional_urgency: Literal["unassessed"] = "unassessed"
+    clinical_urgency: Literal["unassessed"] = "unassessed"
 
 
 class AssessmentResponse(BaseModel):
@@ -44,7 +44,7 @@ class AssessmentResponse(BaseModel):
     references: list[RetrievalResult]
     clinician_summary: str
     professional_review_required: bool
-    provisional_urgency: Literal["unassessed"] = "unassessed"
+    clinical_urgency: Literal["unassessed"] = "unassessed"
 
 
 class CaseStatusResponse(BaseModel):
@@ -53,4 +53,4 @@ class CaseStatusResponse(BaseModel):
     case_id: UUID
     status: CaseStatus
     professional_review_required: bool
-    provisional_urgency: Literal["unassessed"] = "unassessed"
+    clinical_urgency: Literal["unassessed"] = "unassessed"

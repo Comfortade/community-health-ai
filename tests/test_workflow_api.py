@@ -58,7 +58,7 @@ def test_process_clarify_resume_and_read_assessment(client) -> None:
     assert response.status_code == 200
     assert response.json()["status"] == "awaiting_clarification"
     assert response.json()["professional_review_required"] is True
-    assert response.json()["provisional_urgency"] == "unassessed"
+    assert response.json()["clinical_urgency"] == "unassessed"
     status_response = client.get(f"/api/v1/cases/{case_id}/status")
     assert status_response.json()["status"] == "awaiting_clarification"
 
@@ -66,7 +66,7 @@ def test_process_clarify_resume_and_read_assessment(client) -> None:
     assert assessment.status_code == 200
     assert assessment.json()["reported_symptoms"][0]["value"] == "right hand"
     assert assessment.json()["missing_information"] == ["mechanism", "onset"]
-    assert assessment.json()["provisional_urgency"] == "unassessed"
+    assert assessment.json()["clinical_urgency"] == "unassessed"
 
     resumed = client.post(
         f"/api/v1/cases/{case_id}/clarifications",
@@ -85,7 +85,7 @@ def test_process_clarify_resume_and_read_assessment(client) -> None:
     final_assessment = client.get(f"/api/v1/cases/{case_id}/assessment").json()
     assert len(final_assessment["multimodal_observations"]) == 3
     assert final_assessment["professional_review_required"] is True
-    assert final_assessment["provisional_urgency"] == "unassessed"
+    assert final_assessment["clinical_urgency"] == "unassessed"
 
 
 def test_clarification_endpoint_rejects_cases_not_paused(client) -> None:

@@ -69,6 +69,24 @@ endpoints:
 - `GET /api/v1/cases/{case_id}/status`
 - Interactive API schema at `/docs`
 
+## Stage 7: urgency and facility matching foundation
+
+Clinical urgency is represented separately from suspected injury categories:
+`unassessed`, `immediate`, `urgent`, `lower_assessed_urgency`, and `uncertain`.
+No clinical rules are configured. Only an explicitly synthetic fixture or a
+clinician review may assign an assessed value; assignment records a versioned
+protocol trace and requires an override reason when changing an existing value.
+
+Facility matching uses source-labelled records and PostGIS radius search. The
+idempotent importer accepts a user-provided CSV plus explicit column mappings.
+For Nigeria Health Facility Registry data, obtain permitted access and an export
+from the [official registry](https://hfr.fmohconnect.gov.ng/) first; do not bypass access controls. Use the
+fictional seed facilities with `.venv/bin/python scripts/seed_demo_facilities.py`
+until permitted data is available. Unknown capability and availability remain
+unknown. Seeded capacity is simulated. OSRM routing refuses locations unless
+the caller explicitly labels them synthetic; automated tests use a mock router.
+Real patient coordinates are not sent to external routing.
+
 Patient and case creation accept JSON. Evidence creation accepts multipart form
 data: use `modality=text` with a `content` field, or `modality=audio`/`image` with
 one `upload` file. Supported audio containers are WAV, MP3, FLAC and Ogg; supported

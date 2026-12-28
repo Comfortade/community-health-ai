@@ -69,14 +69,39 @@ class AssessmentReviewStatus(StrEnum):
     REVIEWED = "reviewed"
 
 
-class ProvisionalUrgency(StrEnum):
-    """A field for explicitly labeled synthetic fixtures; default is unassessed."""
+class ClinicalUrgency(StrEnum):
+    """Human assigned urgency, independent of injury category and workflow state."""
 
     UNASSESSED = "unassessed"
-    ROUTINE = "routine"
-    PROMPT = "prompt"
+    IMMEDIATE = "immediate"
     URGENT = "urgent"
-    EMERGENCY = "emergency"
+    LOWER_ASSESSED_URGENCY = "lower_assessed_urgency"
+    UNCERTAIN = "uncertain"
+
+
+class FacilityAvailability(StrEnum):
+    """Reported facility availability; unknown does not mean unavailable."""
+
+    AVAILABLE = "available"
+    UNAVAILABLE = "unavailable"
+    UNKNOWN = "unknown"
+
+
+class ReferralStatus(StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+
+
+class PatientJourneyStatus(StrEnum):
+    AWAITING_REFERRAL = "awaiting_referral"
+    EN_ROUTE = "en_route"
+    ARRIVED = "arrived"
+    ADMITTED = "admitted"
+    RECEIVING_CARE = "receiving_care"
+    COMPLETED = "completed"
 
 
 class CaseEventType(StrEnum):

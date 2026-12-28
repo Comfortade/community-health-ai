@@ -34,7 +34,7 @@ class CaseWorkflowState(TypedDict, total=False):
     workflow_status: str
     assessment: dict[str, Any]
     professional_review_required: bool
-    provisional_urgency: str
+    clinical_urgency: str
 
 
 _LOCAL_CHECKPOINTER = InMemorySaver()
@@ -135,7 +135,7 @@ def build_case_workflow(
     def flag_professional_review(_state: CaseWorkflowState) -> dict[str, Any]:
         return {
             "professional_review_required": True,
-            "provisional_urgency": "unassessed",
+            "clinical_urgency": "unassessed",
         }
 
     graph = StateGraph(CaseWorkflowState)
