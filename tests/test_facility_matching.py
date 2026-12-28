@@ -62,3 +62,18 @@ def test_consent_and_non_synthetic_locations_are_required() -> None:
     finally:
         session.close()
         engine.dispose()
+
+
+def test_routing_failure_is_reported_as_a_match_limitation() -> None:
+    engine, session = make_database()
+    try:
+        results = match_facilities(
+            session, origin=(3.379, 6.524), required_capabilities=set(), consented=True,
+            synthetic_location=True, requirements_authorized=True, router=MockRouter(fail=True),
+        )
+        assert results
+        assert "route estimate unavailable" in results[0].limitations
+        assert results[0].route is None
+    finally:
+        session.close()
+        engine.dispose()

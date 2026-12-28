@@ -69,6 +69,12 @@ endpoints:
 - `GET /api/v1/cases/{case_id}/status`
 - Interactive API schema at `/docs`
 
+After Node.js/npm are available, start the Vite frontend from `frontend` with
+`npm install && npm run dev`. It binds to `http://127.0.0.1:5173` and calls the
+API at `http://127.0.0.1:8765` by default. `VITE_API_URL` can override the local
+API address. The current environment has no `node` executable, so the frontend
+build has not been run.
+
 ## Stage 7: urgency and facility matching foundation
 
 Clinical urgency is represented separately from suspected injury categories:
@@ -86,6 +92,32 @@ until permitted data is available. Unknown capability and availability remain
 unknown. Seeded capacity is simulated. OSRM routing refuses locations unless
 the caller explicitly labels them synthetic; automated tests use a mock router.
 Real patient coordinates are not sent to external routing.
+
+## Stage 8: simulated referral and notifications
+
+Run `scripts/seed_demo_facilities.py` after database migrations to add fictional
+facilities. Local demo bearer credentials are configurable with
+`DEMO_PATIENT_TOKEN` and `DEMO_PROFESSIONAL_ACCOUNTS` in `.env`; the example
+values are public demo placeholders and must not be used as production secrets.
+The default patient token is `REMOVED_STATIC_DEMO_CREDENTIAL`, the clinician reviewer
+token is `REMOVED_STATIC_DEMO_CREDENTIAL`, and the first facility token is
+`REMOVED_STATIC_DEMO_CREDENTIAL`.
+
+Consent is required before sharing case details or a synthetic location. The
+API exposes `POST /api/v1/facilities/search`, consent create/revoke, referral
+create/read/accept/decline/cancel, patient journey updates, clinician review,
+facility referral inbox, professional case detail, and scoped notification
+list/SSE endpoints. Referral and journey state are separate. All notification
+records are simulated. A clinician-confirmed `immediate` or `urgent` case can
+produce alerts only to nearby fictional facilities after case-detail and
+synthetic-location consent. The alert tells recipients that it is a simulation
+and patients should not wait for digital acceptance.
+
+Use the patient token for patient intake and referral actions, the clinician
+review token for urgency confirmation, and a facility token only for that
+facility’s pending cases and milestones. SSE clients send `Last-Event-ID` to
+resume from a prior integer event sequence. There is no production identity,
+session service, real hospital dispatch or external notification provider.
 
 Patient and case creation accept JSON. Evidence creation accepts multipart form
 data: use `modality=text` with a `content` field, or `modality=audio`/`image` with
@@ -160,9 +192,10 @@ embedding inference and pgvector persistence are verified with synthetic text.
 
 ## Current scope
 
-Stages 1–5 provide the backend intake, provider-neutral multimodal adapters,
-evidence fusion, retrieval and review workflow. Stage 6 adds persistent
-PostGIS/pgvector and local E5 embeddings. Stages 7–9 are under implementation.
+Stages 1–8 provide the backend, local model and embedding integration, persistent
+PostGIS/pgvector, clinician-supported urgency, synthetic facility matching, and
+consent-aware simulated referral/notification APIs. Stage 9 adds the React portals.
+Stage 9 source is written but has not been built or run.
 Urgency can only be assigned by a clinician or explicit synthetic scenario; no
 autonomous triage, real hospital contact, paid API or public deployment is
 allowed. Use synthetic patient information only.

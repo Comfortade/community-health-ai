@@ -41,6 +41,7 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
         yield db_session
 
     app.dependency_overrides[get_db] = override_database
-    with TestClient(app) as test_client:
+    headers = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
+    with TestClient(app, headers=headers) as test_client:
         yield test_client
     app.dependency_overrides.clear()

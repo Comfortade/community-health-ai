@@ -29,6 +29,9 @@ class Patient(Base):
     anonymized_demo_identifier: Mapped[str] = mapped_column(
         String(80), unique=True, nullable=False, index=True
     )
+    demo_account_id: Mapped[str] = mapped_column(
+        String(100), nullable=False, default="patient-demo"
+    )
     preferred_language: Mapped[PreferredLanguage] = mapped_column(
         Enum(
             PreferredLanguage,

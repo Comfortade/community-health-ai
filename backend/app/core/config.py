@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     database_echo: bool = False
     upload_storage_dir: Path = Path("data/uploads")
     max_upload_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    demo_patient_token: str = "REMOVED_STATIC_DEMO_CREDENTIAL"
+    demo_professional_accounts: str = (
+        "REMOVED_STATIC_DEMO_CREDENTIAL:reviewer,"
+        "REMOVED_STATIC_DEMO_CREDENTIAL:synthetic-lagos-demo-001"
+    )
+    osrm_base_url: str | None = None
 
 
 @lru_cache

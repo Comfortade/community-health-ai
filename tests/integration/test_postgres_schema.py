@@ -1,27 +1,37 @@
 """PostgreSQL-specific schema and optional connection integration checks."""
 
+import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor
 from math import sqrt
 from uuid import uuid4
 
 import pytest
+from app.api import routes as api_routes
+from app.api.routes import notification_events
+from app.core.auth import DemoPrincipal
 from app.models import (
+    CaseConsent,
     Facility,
     FacilityAvailability,
     KnowledgeSectionRecord,
     KnowledgeSourceRecord,
+    NotificationRecord,
     Patient,
     PatientCase,
+    Referral,
 )
 from app.models.enums import EvidenceModality
 from app.services.multimodal.fusion import EvidenceObservation, ObservationState
 from app.services.orchestration.workflow import build_case_workflow
 from app.services.referral.facilities import MockRouter, match_facilities
+from app.services.referral.lifecycle import accept_referral, create_referral
 from app.services.retrieval.postgres import PostgresKnowledgeRepository
 from langgraph.checkpoint.postgres import PostgresSaver
 from sqlalchemy import create_engine, text
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateTable
 
 
@@ -205,5 +215,121 @@ def test_facility_matching_uses_live_postgis_radius() -> None:
     finally:
         with Session(engine) as cleanup:
             cleanup.query(Facility).filter(Facility.external_id.like(f"{marker}%")).delete()
+            cleanup.commit()
+        engine.dispose()
+
+
+@pytest.mark.postgresql
+def test_concurrent_referral_acceptance_has_one_winner() -> None:
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("set TEST_DATABASE_URL to run concurrent referral checks")
+    engine = create_engine(database_url, pool_pre_ping=True, pool_size=4, max_overflow=0)
+    marker = f"synthetic-race-{uuid4()}"
+    case_id = uuid4()
+    try:
+        with Session(engine) as session:
+            patient = Patient(anonymized_demo_identifier=marker, demo_account_id="patient-demo",
+                              preferred_language="en")
+            session.add(patient)
+            session.flush()
+            case = PatientCase(id=case_id, patient_id=patient.id,
+                               original_patient_complaint="Synthetic concurrency fixture",
+                               language="en")
+            first_facility = Facility(
+                external_id=f"{marker}-a", name="Fictional concurrency A", facility_type="clinic",
+                latitude=6.5, longitude=3.4, address="synthetic", capabilities={},
+                emergency_services="simulated", availability=FacilityAvailability.UNKNOWN,
+                data_source="synthetic fixture", is_simulated=True,
+            )
+            second_facility = Facility(
+                external_id=f"{marker}-b", name="Fictional concurrency B", facility_type="clinic",
+                latitude=6.51, longitude=3.41, address="synthetic", capabilities={},
+                emergency_services="simulated", availability=FacilityAvailability.UNKNOWN,
+                data_source="synthetic fixture", is_simulated=True,
+            )
+            session.add_all([case, first_facility, second_facility])
+            session.flush()
+            session.add(CaseConsent(case_id=case.id, patient_account_id="patient-demo",
+                                    share_case_details=True, share_synthetic_location=True,
+                                    synthetic_latitude=6.5, synthetic_longitude=3.4))
+            first = create_referral(session, case=case, facility=first_facility,
+                                    actor_id="patient-demo", idempotency_key=f"{marker}-r1")
+            second = create_referral(session, case=case, facility=second_facility,
+                                     actor_id="patient-demo", idempotency_key=f"{marker}-r2")
+            first_id, second_id = first.id, second.id
+            first_facility_id, second_facility_id = first_facility.id, second_facility.id
+            session.commit()
+
+        def accept(referral_id, facility_id) -> bool:
+            try:
+                with Session(engine) as session:
+                    accept_referral(session, referral_id=referral_id, facility_id=facility_id)
+                    session.commit()
+                return True
+            except (ValueError, IntegrityError):
+                return False
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(workers.map(accept, [first_id, second_id],
+                                       [first_facility_id, second_facility_id]))
+        assert sum(results) == 1
+        with Session(engine) as session:
+            accepted = session.query(Referral).filter_by(case_id=case_id, status="accepted").count()
+            assert accepted == 1
+    finally:
+        with Session(engine) as cleanup:
+            cleanup.query(PatientCase).filter_by(id=case_id).delete()
+            cleanup.query(Facility).filter(Facility.external_id.like(f"{marker}%")).delete()
+            cleanup.query(Patient).filter_by(anonymized_demo_identifier=marker).delete()
+            cleanup.commit()
+        engine.dispose()
+
+
+@pytest.mark.postgresql
+def test_sse_last_event_id_recovers_only_later_scoped_events(monkeypatch) -> None:
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("set TEST_DATABASE_URL to run SSE replay checks")
+    engine = create_engine(database_url, pool_pre_ping=True)
+    monkeypatch.setattr(api_routes, "SessionLocal", sessionmaker(bind=engine))
+    event_key = f"synthetic-sse-{uuid4()}"
+    try:
+        with Session(engine) as session:
+            before = NotificationRecord(
+                event_id=uuid4(), recipient_role="patient", recipient_id="patient-demo",
+                event_type=event_key, payload={"demonstration": True}, simulated=True,
+            )
+            session.add(before)
+            session.flush()
+            cursor = before.sequence
+            after = NotificationRecord(
+                event_id=uuid4(), recipient_role="patient", recipient_id="patient-demo",
+                event_type=event_key, payload={"event": "after-cursor"}, simulated=True,
+            )
+            other_scope = NotificationRecord(
+                event_id=uuid4(), recipient_role="facility", recipient_id="other-demo-facility",
+                event_type=event_key, payload={"event": "must-not-leak"}, simulated=True,
+            )
+            session.add_all([after, other_scope])
+            session.flush()
+            after_sequence = after.sequence
+            session.commit()
+
+        response = notification_events(DemoPrincipal("patient-demo", "patient"), str(cursor))
+        async def read_first_event() -> bytes:
+            return await anext(response.body_iterator)
+
+        frame = asyncio.run(read_first_event())
+        if isinstance(frame, bytes):
+            frame = frame.decode()
+        assert f"id: {after_sequence}" in frame
+        assert "after-cursor" in frame
+        assert "must-not-leak" not in frame
+    finally:
+        with Session(engine) as cleanup:
+            cleanup.query(NotificationRecord).filter(
+                NotificationRecord.event_type == event_key
+            ).delete()
             cleanup.commit()
         engine.dispose()

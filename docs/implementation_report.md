@@ -221,10 +221,9 @@ Stage 2–5 scope or is an explicit deployment/data dependency:
 Urgency remains unassessed; there is no autonomous clinical triage, emergency
 dispatch or real hospital notification.
 
-Stages 7–9 are now in progress sequentially. Stage 7 must first add clinician-only
-urgency assignment without invented rules and synthetic facility matching; Stage
-8 will follow with simulated consent-aware referral/outbox/SSE; Stage 9 will add
-the patient and professional frontend.
+Stages 7 and 8 are implemented and verified. Stage 9 is the remaining approved
+implementation stage; local Vite verification requires Node.js, which is not
+currently available in this Mac environment.
 
 ## Stage 7: triage support and facility matching
 
@@ -253,6 +252,54 @@ including PostGIS facility radius matching and cleanup. Portable tests cover
 unknown/unavailable states, consent gates, route simulation, CSV authorization
 and idempotency, protocol no-rule behavior, and distance ranking. The updated
 default suite and Ruff results are recorded in the current progress checkpoint.
+
+## Stage 8: notifications, referrals and patient journey
+
+Added a patient-owned demo account scope, local configurable bearer roles for
+patient, clinician reviewer and facility professionals, consent create/revoke,
+persisted referral and patient-journey state machines, idempotency keys, and a
+partial unique index allowing at most one accepted facility per case. Referral
+and journey actions write case audit events. A transactional outbox produces
+persisted simulated notification records; retries/replays are idempotent and
+notifications never reach an external provider. SSE is recipient-scoped and
+replays events after `Last-Event-ID` with keep-alive frames.
+
+REST endpoints cover facility search, referral creation and status,
+acceptance/decline/cancellation, patient and facility journey milestones,
+clinician review, facility inbox, consent, professional case detail and
+notification list/stream. Simulated immediate/urgent alerts are created only
+after clinician assignment and case-detail plus synthetic-location consent.
+The alert message explicitly says not to wait for digital acceptance. Example
+demo credentials are configured for local demonstration only and are not
+production authentication.
+
+**Verification:** migrations and Alembic drift checks passed on local
+PostgreSQL. Portable tests verify consent, roles/scopes, idempotency, outbox
+deduplication, journey transitions, audit events, and simulated alerts. Live
+PostgreSQL integration tests verify persistence, facility-scoped SSE replay, and
+two simultaneous acceptance attempts with exactly one winner. No external
+notifications or real hospital contacts were made.
+
+## Stage 9: frontend source checkpoint
+
+Created a Vite/React/TypeScript app with a typed API client, local demo login,
+patient and professional layouts, English/Nigerian Pidgin selection, text and
+audio intake, photo/audio uploads, manual transcript correction, progress and
+failure feedback, clarification, evidence summary, Leaflet facility map,
+consent-gated matching, referral tracking, facility-scoped dashboards, evidence
+viewer, clinician urgency review, journey controls, live SSE panel and audit
+history. Added local-only CORS for the Vite development origins.
+
+The UI explicitly reports that intake uploads are stored but model inference is
+not connected to this screen. It does not present model outputs as clinical
+findings. Tokens stay in browser session storage, and the API enforces patient,
+reviewer and facility scopes.
+
+**Verification blocker:** this environment has no `node`, `npm`, `bun`, `deno` or
+`tsc` executable. Source and backend checks are complete, but frontend dependency
+installation, TypeScript/Vite build, browser workflow and responsive/accessibility
+checks remain unverified. No frontend packages or system-wide software were
+installed. User approval is needed before installing Node.js system-wide.
 
 ## Approved model follow-through after Stage 5
 

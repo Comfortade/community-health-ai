@@ -59,6 +59,21 @@ def test_status_endpoint_returns_non_sensitive_configuration(client: TestClient)
     assert "database_url" not in body
 
 
+def test_frontend_cors_is_limited_to_local_vite_origins(client: TestClient) -> None:
+    allowed = client.options(
+        "/api/v1/status",
+        headers={"Origin": "http://127.0.0.1:5173",
+                 "Access-Control-Request-Method": "POST",
+                 "Access-Control-Request-Headers": "authorization,content-type"},
+    )
+    denied = client.options(
+        "/api/v1/status",
+        headers={"Origin": "https://public.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert allowed.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+    assert denied.headers.get("access-control-allow-origin") is None
+
+
 def test_patient_and_case_creation_add_default_assessment_and_event(
     client: TestClient, db_session: Session
 ) -> None:
@@ -145,6 +160,10 @@ def test_image_upload_is_private_and_response_hides_storage_reference(
     assert response.status_code == 201
     assert response.json()["private_file_available"] is True
     assert "private_file_ref" not in response.json()
+    content = client.get(f"/api/v1/evidence/{response.json()['id']}/content")
+    assert content.status_code == 200
+    assert content.headers["content-type"] == "image/png"
+    assert content.headers["cache-control"] == "no-store"
     stored_files = list(storage_root.iterdir())
     assert len(stored_files) == 1
     assert stored_files[0].name != "injury.png"

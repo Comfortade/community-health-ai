@@ -87,6 +87,16 @@ trusted instructions and tool control.
   matching requires location consent and explicitly synthetic location and
   authorized care requirements. External OSRM requests are limited to demo
   coordinates; use the routing mock in tests.
+- Stage 8 demo bearer tokens are local placeholders held in environment settings.
+  Keep patient ownership, reviewer role and per-facility scope checks on every
+  protected route. SSE replay must use the authenticated recipient scope and
+  stable event sequence. Outbox materialization must stay idempotent and local;
+  never connect a real delivery provider.
+- The Stage 9 frontend binds only to `127.0.0.1:5173` and calls the local API by
+  default. Preserve its demonstration notice and explicit consent, keep tokens
+  in the current browser session, and state clearly when model inference is
+  unavailable. If Node/npm is missing, implement source and document the build
+  blocker; do not install system-wide software without user approval.
 - Update `docs/progress.md` after every meaningful completed task. Update the
   implementation report and plan as implementation changes.
 - Make local Git commits at verified checkpoints. Never push without approval.

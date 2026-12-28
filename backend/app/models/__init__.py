@@ -21,12 +21,14 @@ from app.models.facility import Facility, ProtocolTrace
 from app.models.knowledge import KnowledgeSectionRecord, KnowledgeSourceRecord
 from app.models.patient import Patient
 from app.models.patient_case import PatientCase
+from app.models.referral import CaseConsent, NotificationRecord, Referral, TransactionalOutbox
 
 __all__ = [
     "AgeGroup",
     "Assessment",
     "AssessmentReviewStatus",
     "CaseEvent",
+    "CaseConsent",
     "CaseEventType",
     "CaseStatus",
     "ClinicalUrgency",
@@ -40,6 +42,9 @@ __all__ = [
     "PreferredLanguage",
     "ProcessingStatus",
     "ProtocolTrace",
+    "NotificationRecord",
+    "Referral",
+    "TransactionalOutbox",
     "FacilityAvailability",
     "PatientJourneyStatus",
     "ReferralStatus",

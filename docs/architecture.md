@@ -59,8 +59,8 @@ exposes no Metal device. Model outputs are evidence for review, not diagnoses.
 | `services/multimodal` | Define modality adapters and produce structured evidence with provenance. |
 | `services/triage` | Versioned no-rules protocol boundary and explicit clinician urgency assignment. |
 | `services/retrieval` | Retrieve approved guidance and facility information using keyword and vector methods. |
-| `services/referral` | Permitted CSV import, synthetic-safe spatial match and routing abstraction; referral lifecycle follows in Stage 8. |
-| `services/notifications` | Later emit simulated notifications; no external recipients. |
+| `services/referral` | Permitted CSV import, synthetic-safe spatial match, simulated referrals and patient-journey transitions. |
+| `services/notifications` | Persistent simulated notifications, transactional outbox and scoped SSE replay; no external recipients. |
 | `db` and `models` | SQLAlchemy engine/session and persisted domain records. |
 | `api` and `schemas` | Versioned HTTP contracts and validation. |
 | `core` | Runtime settings and cross-cutting application configuration. |
@@ -112,7 +112,9 @@ and optional live connectivity checks are separated and marked.
    an injectable OSRM adapter. Stage 8 adds simulated referrals,
    journey state and outbox/SSE; Stage 9 adds the React/TypeScript portals.
    No real dispatch or external recipient is connected.
-7. REST endpoints are implemented. Server-Sent Events remain planned.
+7. Stage 8 adds consent-aware simulated referral endpoints, facility-scoped
+   actions, audit history and replayable SSE. No hospital or external delivery
+   integration exists.
 
 ## Data and privacy boundaries
 
@@ -135,12 +137,11 @@ and regulatory requirements. This repository does not yet implement those contro
    clarification/resumption and API endpoints. PostgreSQL/PostGIS/pgvector,
    durable checkpointer recovery, and local E5 embedding retrieval were verified
    with synthetic data. No authoritative guidance is ingested.
-6. **Triage support and facility matching:** active; urgency remains human-set or
-   synthetic, no clinical rule is invented, facility source/capability state is
-   preserved, and routes are estimated only through the configured adapter.
-7. **Notifications and patient journey:** planned; only simulated referrals,
-   facility-scoped authorization, consent, transactional outbox and SSE are allowed.
-8. **Patient and professional frontend:** planned; English/Nigerian Pidgin patient
-   portal and facility-scoped clinician demo portal.
-9. **Hardening and deployment:** planned; complete privacy/security controls,
-   evaluation, accessibility, observability and CI/CD before any broader pilot.
+6. **Persistent infrastructure:** complete with ARM64 PostgreSQL/PostGIS/pgvector,
+   durable LangGraph checkpoints and local E5 retrieval verification.
+7. **Triage support and facility matching:** complete with human-set urgency,
+   no invented rules, synthetic facilities and consented demo routing.
+8. **Notifications and patient journey:** complete with consent-aware simulated
+   referrals, facility scopes, transactional outbox and SSE replay.
+9. **Patient and professional frontend:** source is implemented; Vite build and
+   runtime verification remain blocked until Node.js/npm are available.

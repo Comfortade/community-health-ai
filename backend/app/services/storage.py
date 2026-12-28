@@ -114,6 +114,13 @@ class PrivateFileStorage:
             raise UploadValidationError("invalid private file reference")
         candidate.unlink(missing_ok=True)
 
+    def resolve_for_read(self, reference: str) -> Path:
+        """Resolve an opaque upload key without allowing traversal or root escape."""
+        candidate = (self.root / reference).resolve()
+        if candidate.parent != self.root or candidate.name != reference or not candidate.is_file():
+            raise UploadValidationError("private evidence file is unavailable")
+        return candidate
+
     @staticmethod
     def _sanitize_image(data: bytes, expected: tuple[str, str]) -> tuple[bytes, str]:
         expected_format, media_type = expected

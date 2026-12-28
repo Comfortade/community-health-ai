@@ -474,55 +474,68 @@ Updated: 2026-12-28. Stage 6–9 tasks are now in the canonical plan.
 
 ## Current development checkpoint
 
-Updated: 2026-12-28. Stage 6 completed and committed as `0c2cf2d`.
+Updated: 2026-12-28. Stage 6 commit `0c2cf2d` and Stage 7 commit `18e1d6a` are complete. Stage 8 is verified; Stage 9 source exists but cannot yet be built.
 
 ### Completed
 
-- Stage 6: ARM64 Compose PostgreSQL/PostGIS/pgvector, live migrations, spatial
-  and vector checks, checkpoint reopen, and local E5 embeddings/retrieval.
-- Stage 7 S7.1–S7.7: separate clinical urgency enum (old labels safely become
-  `uncertain`), no-rule versioned protocol configuration and audit trace,
-  facility model, permission-gated idempotent CSV import, synthetic fixture
-  seeding script, PostGIS radius match, synthetic-only OSRM/mock routing, and
-  matching reasons/limitations.
+- Stage 6: persistent ARM64 PostgreSQL/PostGIS/pgvector, live migrations,
+  spatial/vector checks, LangGraph checkpoint reopen, E5 MPS inference/retrieval.
+- Stage 7: separate clinical urgency schema, versioned no-rule protocol and
+  clinician trace, fictional facility model/import/seed, PostGIS matching, and
+  synthetic-only routing.
+- Stage 8: local demo patient/reviewer/facility auth, consent, separate referral
+  and patient journey states, facility search/inbox and professional detail,
+  private evidence content, clinician review, transactional outbox, persistent
+  simulated notifications, scoped SSE replay, audit events and synthetic urgent
+  alerts with emergency advice.
+- Stage 9 source: Vite/React/TypeScript package, patient and professional portals,
+  typed API, English/Pidgin selection, text/audio/image intake, manual transcript
+  correction, clarification, summary, Leaflet map/matching, referral tracking,
+  professional queue/details/evidence/review/milestones, SSE panel, responsive
+  styling and local demo login. No npm dependencies have been installed.
 
 ### Currently active task
 
-- Stage 7 is verified and ready for local commit. Then start Stage 8 S8.1 with
-  separate persisted referral and patient-journey state plus audit events.
+- Stage 9 S9.5: frontend build and complete browser workflow verification. Blocked
+  on a JavaScript runtime/package manager; `node`, `npm`, `bun`, `deno` and `tsc`
+  are not available. Do not install system software without user approval.
 
 ### Pending tasks
 
-- Stage 8 S8.1–S8.8: persisted referral and journey transitions, consent,
-  transactional outbox and notifications, role/facility authorization, REST and
-  SSE replay, synthetic immediate/urgent alerts, audit events and concurrency
-  tests.
-- Stage 9 S9.1–S9.6: Vite/React/TypeScript patient and professional portals,
-  synthetic demo authentication, accessibility/responsive layouts and full
-  simulated workflow verification.
-- Registry CSV remains a manual user action; no registry data is present.
+- Run `npm install`, `npm run build`, then both local portals and the full
+  simulated workflow after Node/npm are available. Fix any type/build/runtime
+  failures and complete responsive/accessibility review.
+- Stage 9 S9.6: finish docs/progress, run verifications and make a local commit.
+- Registry data remains a manual permitted CSV input; none was downloaded.
 
-### Files created or modified in Stage 7
+### Files created or modified in Stages 7–9
 
-- Added `backend/app/models/facility.py`, `backend/app/services/triage/protocol.py`,
-  `backend/app/services/referral/facilities.py`, migration
-  `b8da0fa2791c_clinical_urgency_and_facility_support.py`,
-  `scripts/seed_demo_facilities.py`, and protocol/facility unit and Postgres
-  integration tests.
-- Updated urgency references in backend and tests, plus AGENTS, README,
-  architecture, implementation plan, report and this progress file.
+- Stage 7: `backend/app/models/facility.py`, triage/facility services, migration
+  `b8da0fa2791c_clinical_urgency_and_facility_support.py`, synthetic facility
+  seed script and tests.
+- Stage 8: `backend/app/core/auth.py`, `backend/app/models/referral.py`,
+  `backend/app/schemas/referral.py`, referral lifecycle service, migration
+  `0e6d1e2a6f34_referrals_consent_outbox_and_journey.py`, API/security/CORS
+  changes and referral/PostgreSQL tests.
+- Stage 9: `frontend/package.json`, TypeScript/Vite config and app source,
+  accessible responsive styles and typed API client.
+- Updated README, AGENTS, architecture, implementation plan/report, progress,
+  `.env.example`, `.gitignore` and API tests.
 
-### Dependencies, models, test results, blockers
+### Dependencies, models, tests and blockers
 
-- No dependencies or models were installed/downloaded in Stage 7. No registry
-  data was downloaded.
-- Stage 6 verified results remain 64 passed, 8 skipped; 5 PostgreSQL integration
-  tests passed. Stage 7 final portable suite: 69 passed, 9 skipped. Ruff and lock
-  check passed. All 6 PostgreSQL integration checks passed, including live
-  PostGIS facility-radius matching; Alembic drift check passed.
-- No implementation blocker. Registry import requires user-provided permitted
-  CSV data. Authentication and protected clinician endpoints remain Stage 8.
+- No dependencies, models or registry data were installed/downloaded in Stages
+  7–9. `uv.lock` remains valid and unchanged.
+- Latest backend suite: 77 passed, 11 skipped. Ruff and `uv lock --check` passed.
+  Live PostgreSQL suite: 8 passed, including PostGIS matching, concurrent
+  referral acceptance with one winner, and SSE `Last-Event-ID` recovery/scope.
+  Alembic drift check passed; Stage 8 migration is applied to the loopback-only
+  Compose database.
+- Frontend build/runtime and end-to-end browser verification remain blocked by
+  missing Node/npm. No install was attempted.
 
 ### Exact next action
 
-- Commit Stage 7 locally, then start Stage 8 S8.1.
+- Request approval for a system-wide Node.js installation (or have the user make
+  Node/npm available), then install frontend packages, build and test both
+  portals. Do not claim Stage 9 complete until those checks pass.

@@ -225,38 +225,40 @@ PostgreSQL integration checks passed, and Alembic drift check/Ruff passed.
 
 ## Stage 8 — Notifications and patient journey
 
-- [ ] S8.1 Model clinical urgency, referral status and patient journey as separate
+- [x] S8.1 Model clinical urgency, referral status and patient journey as separate
   persisted state machines, with constrained transitions and audit events.
-- [ ] S8.2 Add consent records, persistent notification records and a transactional
+- [x] S8.2 Add consent records, persistent notification records and a transactional
   outbox with idempotency keys and retry/replay status.
-- [ ] S8.3 Implement facility-specific demo authorization and transactional
+- [x] S8.3 Implement facility-specific demo authorization and transactional
   referral acceptance so only one facility can become the active destination.
-- [ ] S8.4 Add facility search, referral create/accept/reject/read, patient journey
+- [x] S8.4 Add facility search, referral create/accept/reject/read, patient journey
   update and clinician review endpoints with scope checks.
-- [ ] S8.5 Add authorized SSE streams with Last-Event-ID replay, heartbeats and
+- [x] S8.5 Add authorized SSE streams with Last-Event-ID replay, heartbeats and
   duplicate-safe delivery; keep all notifications simulated.
-- [ ] S8.6 Create demonstration alerts only for clinician-confirmed/synthetic
+- [x] S8.6 Create demonstration alerts only for clinician-confirmed/synthetic
   Immediate or Urgent cases and only with recorded consent. Include an emergency
   advice message not to wait for digital acceptance.
-- [ ] S8.7 Test authorization, concurrent acceptance, duplicate/outbox delivery,
+- [x] S8.7 Test authorization, concurrent acceptance, duplicate/outbox delivery,
   SSE reconnect/replay, consent, audit history and all state transitions.
-- [ ] S8.8 Update docs/progress, verify and commit locally.
+- [x] S8.8 Update docs/progress, run portable and live checks, and commit locally.
 
 **Acceptance:** persistence and audit accompany every allowed state change;
 facility access is scoped; concurrency yields exactly one accepted destination;
 replay is idempotent; all outgoing events are clearly simulated and no external
 hospital is contacted.
+S8.1–S8.8 passed; 77 portable tests passed with 11 expected skips, all 8 live
+PostgreSQL integration checks passed, and Alembic drift check/Ruff passed.
 
 ## Stage 9 — Patient and professional frontend
 
-- [ ] S9.1 Create a Vite/React/TypeScript app with typed API client, reusable
+- [x] S9.1 Create a Vite/React/TypeScript app with typed API client, reusable
   accessible components, mobile layouts and persistent demonstration banner.
-- [ ] S9.2 Build patient language selection, multimodal intake, progress/failure,
+- [x] S9.2 Build patient language selection, multimodal intake, progress/failure,
   clarification/transcript correction, assessment summary, facility map/matching
   and referral/journey tracking screens.
-- [ ] S9.3 Build professional dashboard, case detail/evidence/provenance, urgency
+- [x] S9.3 Build professional dashboard, case detail/evidence/provenance, urgency
   review, facility-specific referral controls, live notifications and audit views.
-- [ ] S9.4 Add synthetic demo-account login, separate patient/professional roles,
+- [x] S9.4 Add synthetic demo-account login, separate patient/professional roles,
   secure session handling and frontend/backend authorization checks.
 - [ ] S9.5 Verify the complete synthetic patient-to-care workflow, failure states,
   accessibility basics and responsive layouts.
@@ -267,3 +269,6 @@ hospital is contacted.
 API/session authorization is enforced server-side, SSE reconnects safely, and the
 complete simulated journey passes without real patient data or external hospital
 notifications.
+S9.1–S9.4 source is implemented. S9.5–S9.6 remain pending because Node.js/npm
+are unavailable; no frontend dependencies were downloaded or system software
+installed.
