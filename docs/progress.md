@@ -787,7 +787,7 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   mode. Exact next action: refresh `http://127.0.0.1:5173` to see the updated
   choices.
 
-## GitHub publication preparation (in progress)
+## GitHub publication preparation (complete)
 
 ### Completed
 
@@ -840,19 +840,20 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
 
 ### Active task
 
-- Commit the completed local publication checkpoint and run the post-commit
-  integrity checks.
+None. The local publication-preparation work is committed and the post-commit
+history scan is clean.
 
 ### Pending
 
 - GitHub-hosted CI has not run because this local repository has no remote; no
   remote was added and nothing was pushed. CI can run after the user approves
   GitHub publication and configures a repository.
-- Rewrote all 23 reachable local commits and pruned the original refs/reflogs.
-  Scanned 365 unique reachable Git blobs: no credential-bearing database URLs,
+- Rewrote the 23 original reachable commits and pruned their refs/reflogs. The
+  final local checkpoint brought the audited history to 24 commits and 367
+  unique reachable Git blobs. The post-commit scan found no credential-bearing database URLs,
   old static demo credentials, Hugging Face/GitHub/AWS token patterns, private
-  key headers or JWT-like tokens remain. No `.env`, model-weight or dataset
-  paths are present in reachable history.
+  key headers or JWT-like tokens. No `.env`, model-weight or dataset paths are
+  present in reachable history. `git fsck` found no unreachable objects.
 - No repository-wide project license has been selected. The README states this
   so model/data licenses are not mistaken for a source-code license.
 - Manual project limitations remain: native-speaker Pidgin review, actual
@@ -861,7 +862,7 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
 
 ### Exact next action
 
-- Commit the final history-clean and server-verification checkpoint locally,
-  then verify a clean working tree, current branch history and the absence of a
-  configured remote. Leave both local application servers running and do not
-  push.
+- Before reuse or contribution, choose a repository-wide source license. If
+  publication is approved later, configure the intended GitHub destination and
+  push only after the user explicitly approves. Both local application servers
+  remain on loopback; no remote is configured.

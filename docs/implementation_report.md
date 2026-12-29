@@ -497,7 +497,7 @@ service deployment was performed.
   unique reachable blobs found no credential-bearing database URLs, old static
   demo credentials, Hugging Face/GitHub/AWS token patterns, private key headers,
   JWT-like tokens, `.env` files, model weights or dataset files.
-- The latest publication-preparation source changes are locally committed, with
-  the final checkpoint update pending. There is no Git remote, so GitHub Actions
-  has not run. No repository-wide source license has been selected; the README
-  records that as a publication decision. No push or public deployment occurred.
+- The final checkpoint is committed locally on `main`, with a clean working tree
+  and no Git remote. GitHub Actions has not run. No repository-wide source
+  license has been selected; the README records that as a publication decision.
+  No push or public deployment occurred.
