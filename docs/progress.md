@@ -816,6 +816,9 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   command output redacted it. Temporary SQLite test data and temporary servers
   were removed after browser verification. The user-facing development servers
   remain on their existing loopback ports.
+- Restarted the user-facing API from the updated source on `127.0.0.1:8765` in
+  local inference mode. `/health`, `/api/v1/status`, and `/docs` each returned
+  HTTP 200. The frontend Vite server remains on `127.0.0.1:5173`.
 
 ### Files and verification record
 
@@ -837,22 +840,28 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
 
 ### Active task
 
-- Scrub historical placeholder credentials and the sample database password from
-  local Git history, verify tracked files and all remaining reachable objects,
-  then create the final local publication-preparation commit.
+- Commit the completed local publication checkpoint and run the post-commit
+  integrity checks.
 
 ### Pending
 
 - GitHub-hosted CI has not run because this local repository has no remote; no
   remote was added and nothing was pushed. CI can run after the user approves
   GitHub publication and configures a repository.
+- Rewrote all 23 reachable local commits and pruned the original refs/reflogs.
+  Scanned 365 unique reachable Git blobs: no credential-bearing database URLs,
+  old static demo credentials, Hugging Face/GitHub/AWS token patterns, private
+  key headers or JWT-like tokens remain. No `.env`, model-weight or dataset
+  paths are present in reachable history.
+- No repository-wide project license has been selected. The README states this
+  so model/data licenses are not mistaken for a source-code license.
 - Manual project limitations remain: native-speaker Pidgin review, actual
   Safari/iOS media testing, clinical protocol validation, and independent
   facility status/capability verification.
 
 ### Exact next action
 
-- Rewrite local Git history to remove the old hardcoded demo credentials and
-  sample DB password; remove backup refs/reflogs that preserve the pre-scrub
-  commits; scan all reachable commits and tracked files; then commit and verify
-  the final publication checkpoint locally.
+- Commit the final history-clean and server-verification checkpoint locally,
+  then verify a clean working tree, current branch history and the absence of a
+  configured remote. Leave both local application servers running and do not
+  push.

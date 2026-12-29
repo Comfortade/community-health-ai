@@ -493,5 +493,11 @@ service deployment was performed.
   setup-python by full commit SHA, and does not upload a browser report.
 - The repository contains no configured Git remote, so hosted Actions were not
   triggered. No model weights or facility source dataset were added to Git.
-- Publication remains in progress while the old credential strings are scrubbed
-  from local Git history and the final tracked-file/history audit is completed.
+- Rewrote the 23-commit local history and pruned old refs/reflogs. A scan of 365
+  unique reachable blobs found no credential-bearing database URLs, old static
+  demo credentials, Hugging Face/GitHub/AWS token patterns, private key headers,
+  JWT-like tokens, `.env` files, model weights or dataset files.
+- The latest publication-preparation source changes are locally committed, with
+  the final checkpoint update pending. There is no Git remote, so GitHub Actions
+  has not run. No repository-wide source license has been selected; the README
+  records that as a publication decision. No push or public deployment occurred.
