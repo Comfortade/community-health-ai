@@ -6,6 +6,7 @@ import wave
 from pathlib import Path
 from uuid import uuid4
 
+from app.services.multimodal import transformers_adapters
 from app.services.multimodal.contracts import LanguageInput, SpeechInput, VisionInput
 from app.services.multimodal.transformers_adapters import (
     TransformersMedGemmaVisionProcessor,
@@ -19,7 +20,9 @@ class FakeModel:
     """Minimal lifecycle object used to verify adapter contracts without weights."""
 
 
-def test_transformers_whisper_adapter_returns_approved_model_transcript(tmp_path: Path) -> None:
+def test_transformers_whisper_adapter_returns_approved_model_transcript(
+    tmp_path: Path, monkeypatch
+) -> None:
     model_dir = tmp_path / "whisper"
     model_dir.mkdir()
     audio_path = tmp_path / "synthetic.wav"
@@ -28,13 +31,25 @@ def test_transformers_whisper_adapter_returns_approved_model_transcript(tmp_path
         audio.setsampwidth(2)
         audio.setframerate(16000)
         audio.writeframes(b"\0\0" * 1600)
+    decoded_audio = object()
+    monkeypatch.setattr(
+        transformers_adapters,
+        "_read_wav_16khz_mono",
+        lambda _path: decoded_audio,
+    )
+    generated_audio = []
+
+    def generate(_model, _processor, audio_data, _language, _device):
+        generated_audio.append(audio_data)
+        return "synthetic transcript"
+
     provider = TransformersWhisperRecognizer(
         model_dir,
         "openai/whisper-small",
         "revision-en",
         device="cpu",
         loader=lambda _path, _device: (FakeModel(), object()),
-        generate_fn=lambda _model, _processor, _audio, _language, _device: "synthetic transcript",
+        generate_fn=generate,
     )
 
     result = asyncio.run(
@@ -51,6 +66,7 @@ def test_transformers_whisper_adapter_returns_approved_model_transcript(tmp_path
     assert result.model_identifier == "openai/whisper-small"
     assert result.transcript == "synthetic transcript"
     assert result.language == "en"
+    assert generated_audio == [decoded_audio]
     asyncio.run(provider.unload())
     assert provider._model is None
 

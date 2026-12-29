@@ -1051,6 +1051,24 @@ described Stage 12 as pending or Apple-only.
 
 ### Exact next action
 
-- Push the local workflow syntax fix and inspect the new GitHub Actions run. The
-  project remains private. CUDA actual inference still needs a compatible
-  NVIDIA host; append that result separately when available.
+- Push the locally verified backend test-boundary fix and inspect the resulting
+  GitHub Actions run. The project remains private. CUDA actual inference still
+  needs a compatible NVIDIA host; append that result separately when available.
+
+### Hosted CI follow-up — 2026-12-29
+
+- The pushed workflow syntax fix started GitHub Actions run
+  `52439142201` for commit `7e90387788d4d24fdea7f212bd46339dc94b9e6e`.
+- Hosted results: frontend production build and synthetic Playwright browser
+  journey passed; portable Linux CPU dependency/runtime verification and all
+  targeted adapter contract tests passed. The backend job reported 99 passed,
+  11 skipped, and one failure because the Whisper contract test called the WAV
+  decoder, which imports NumPy and SciPy from the optional inference extra.
+- Corrected the test boundary by injecting a deterministic decoded audio object
+  into the Whisper adapter test. This keeps core CI independent of optional
+  inference libraries while retaining the portable runtime job's real
+  dependency checks. No application dependency or inference behavior changed.
+- Local verification after the correction: `pytest -q` passed (**100 passed,
+  11 skipped**) and `ruff check .` passed.
+- The test correction is verified locally and awaits a new hosted run after
+  push. No additional models or dependencies were installed.
