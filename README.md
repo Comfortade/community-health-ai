@@ -175,13 +175,10 @@ The Compose PostgreSQL image is published for both `linux/amd64` and
 
 ## Quick start: PostgreSQL and mock AI
 
-The repository has no published Git remote yet. After the owner creates and
-approves a GitHub repository, clone its actual URL, then run these commands from
-the project root. The clone command intentionally uses a placeholder because no
-remote URL is configured here.
+
 
 ```sh
-git clone <approved-repository-url> community-health-ai
+git clone <https://github.com/Comfortade/community-health-ai> community-health-ai
 cd community-health-ai
 uv sync --locked
 cd frontend && npm ci && cd ..
@@ -190,7 +187,7 @@ cp .env.example .env
 python3 scripts/configure_compose_env.py
 ```
 
-Start PostgreSQL, apply migrations, load the two fictional demonstration
+Start PostgreSQL, apply migrations, load the two  demonstration
 facilities, and create private professional portal credentials if desired:
 
 ```sh
@@ -496,16 +493,12 @@ optional PostgreSQL/model tests are skipped by the default portable Pytest run.
   dispatch, or real-hospital notification is implemented. Urgency starts
   unassessed and requires a professional review; no validated triage protocol is
   configured.
-- Model outputs may be wrong or incomplete. Audio transcripts need patient
+- Model outputs may be wrong or incomplete. Audio transcripts may need patient
   correction; image observations are preliminary evidence only. A healthcare
   professional must review every case.
 - Referral notifications and facility journey milestones are simulated. GRID3 is
   static, non-exhaustive, and not proof that a listed site is operating or able
   to provide a service. OSRM never receives non-synthetic patient coordinates.
-- This local research prototype is not suitable for identifiable health
-  information or real care. Authentication, retention, operations, security,
-  governance, and availability controls need substantial work. Nigerian Pidgin
-  text needs native-speaker review; Safari/iOS media behavior needs device tests.
 - There is no repository-wide source `LICENSE` yet. **Recommendation:** Apache
   License 2.0 for original project code, subject to owner approval. It is a
   widely used permissive license with express patent provisions; it would not
