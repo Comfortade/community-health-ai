@@ -972,9 +972,10 @@ described Stage 12 as pending or Apple-only.
 - Actual portable CPU Whisper inference passed outside the sandbox on this Mac,
   using the cached pinned snapshot and synthetic speech. The sandboxed PyTorch
   probe itself aborts at startup with an Xbyak error; the approved unsandboxed
-  probe reports CPU and MPS available. CPU model inference on Linux/Windows and
-  CUDA inference remain unverified; no hardware substitution or mock result is
-  claimed.
+  probe reports CPU and MPS available. A Linux x86_64 container CPU run also
+  passed all portable runtime/adapter tests with the official CPU-only PyTorch
+  wheel. CPU model inference on Linux/Windows and CUDA inference remain
+  unverified; no hardware substitution or mock result is claimed.
 - Windows and Linux host execution, amd64 Compose build/run, and Firefox/WebKit
   browser journeys remain unverified. The Compose file parses on this host.
 - The Ubuntu CPU CI job is configured but has not run on GitHub. The host has no
@@ -1004,8 +1005,7 @@ described Stage 12 as pending or Apple-only.
   `embedding-local`. `uv.lock` was regenerated. No new system-wide dependency
   was installed in this stage.
 - This checkout already had optional MLX and PyTorch packages from previous
-  approved work; the local PyTorch build does not initialize reliably on this
-  host.
+  approved work; PyTorch initializes on the host outside the managed sandbox.
 
 ### Models downloaded
 
@@ -1021,7 +1021,8 @@ described Stage 12 as pending or Apple-only.
 - `docker compose config --quiet` and the same command with
   `docker-compose.cuda.yml`: both passed.
 - Runtime status probe safely returned `unavailable` for Transformers/MPS with
-  the local PyTorch Xbyak startup failure.
+  the sandbox's PyTorch Xbyak startup failure; an approved host probe reported
+  CPU and MPS available.
 - Prior mocked Chrome browser journey: **8/8** desktop/mobile cases. Firefox
   and WebKit were unavailable and were not downloaded.
 - Actual MLX inference remains as recorded in the prior checkpoint and
@@ -1029,8 +1030,10 @@ described Stage 12 as pending or Apple-only.
   1,568,300,597 bytes peak process RSS; it returned the synthetic sentence and
   unloaded successfully. Actual Transformers Qwen/MedGemma/CUDA inference has
   not been run.
-- A clean Linux x86_64 CPU container run is pending after adding SciPy; the first
-  clean install failed specifically at the absent `scipy.signal` import.
+- Clean Linux x86_64 CPU container: PyTorch `2.16.0+cpu`, Transformers `5.27.1`,
+  SciPy `1.17.1`; CUDA availability false as expected; all **8** runtime/adapter
+  tests passed. Docker Desktop ran the amd64 image under emulation on Apple
+  Silicon. Container removed after completion; no models were present.
 
 ### Blockers
 
@@ -1038,6 +1041,8 @@ described Stage 12 as pending or Apple-only.
   and sufficient resources. CUDA tests also need a compatible NVIDIA GPU/driver.
   Firefox/WebKit verification needs those browsers already installed or separate
   approval for browser downloads.
+- The Mac has no NVIDIA GPU or `nvidia-smi`; CUDA actual inference remains
+  unverified and requires a compatible NVIDIA host.
 
 ### Exact next action
 

@@ -527,8 +527,12 @@ stopped before completion and the CI job was changed to install the official
 CPU-only wheel. The same clean Linux run also found that the WAV reader needs
 SciPy, which was previously available only through another optional extra. SciPy
 is now a direct member of `inference-transformers` and is explicitly installed
-in the CPU CI job. This correction was added to `uv.lock`. The subsequent clean
-Linux CPU run is recorded in the current progress checkpoint.
+in the CPU CI job. This correction was added to `uv.lock`. A clean Linux x86_64
+container run then passed with PyTorch `2.16.0+cpu`, Transformers `5.27.1`, SciPy
+`1.17.1`, and CUDA unavailable. All **8** runtime/adapter contract tests passed.
+Docker ran the amd64 image under emulation on Apple Silicon; this is not a native
+Ubuntu runner or Linux model-inference result. The container was removed after
+testing, and no model files were present.
 
 ## GitHub publication verification (2026-12-29)
 

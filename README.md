@@ -439,10 +439,13 @@ to avoid pulling Linux CUDA libraries onto a CPU runner. It does not run
 PostgreSQL integration or actual model inference. It has not been run on GitHub
 because this checkout has no configured remote.
 
-Verified local results: **91 backend tests passed** in the portable suite;
+Verified local results: **100 backend tests passed** in the portable suite;
 **8 PostgreSQL integration tests passed** separately; **8/8 Playwright cases
 passed** in desktop/mobile Chrome using mock inference; all **5 native model
 smoke checks passed** separately using actual local models and synthetic inputs.
+The portable runtime/adapter tests also passed **8/8** in an emulated Linux
+amd64 container with CPU-only PyTorch; they validate contracts, not actual model
+inference on Linux.
 Ruff, locked uv resolution, frontend production build, and PostgreSQL Alembic
 drift check passed. A clean temporary copy also passed `uv sync --locked`,
 `npm ci`, and `npm run build` with the existing Python 3.11 interpreter. Details
