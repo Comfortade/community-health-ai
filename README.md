@@ -434,8 +434,10 @@ generated process-local clinician/facility tokens. It runs mocked AI workflows;
 it does not download models or a browser. GitHub Actions configures locked Python
 dependencies, backend tests and Ruff, the frontend production build, and desktop/
 mobile Playwright tests with a temporary SQLite database. The workflow currently
-does not run PostgreSQL integration or native model tests. It has not been run on
-GitHub because this checkout has no configured remote.
+installs the CPU-only PyTorch wheel for its portable runtime/adapter contract job
+to avoid pulling Linux CUDA libraries onto a CPU runner. It does not run
+PostgreSQL integration or actual model inference. It has not been run on GitHub
+because this checkout has no configured remote.
 
 Verified local results: **91 backend tests passed** in the portable suite;
 **8 PostgreSQL integration tests passed** separately; **8/8 Playwright cases

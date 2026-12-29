@@ -946,7 +946,13 @@ described Stage 12 as pending or Apple-only.
   `inference-mlx`; the core backend does not import either runtime eagerly.
 - Added CPU runtime/adapter contract tests and an Ubuntu Python 3.11 CPU CI job.
   Adapter tests use injected fake model/processor objects and are documented as
-  contract tests, not actual-model inference.
+  contract tests, not actual-model inference. CI installs PyTorch from its
+  official CPU wheel index so CPU runners do not download Linux CUDA libraries.
+- A clean Linux x86_64 container exposed a missing direct SciPy dependency in
+  portable WAV handling; the Mac had inherited SciPy from MLX. Added SciPy to
+  `inference-transformers` and the CPU CI install. An initial generic PyPI Torch
+  install was stopped when it began pulling large CUDA wheels on the CPU-only
+  runner; no model weights were involved.
 - Added portable API and frontend Docker build targets, dual-architecture local
   Compose configuration, an optional NVIDIA CUDA override, and idempotent
   `scripts/configure_compose_env.py`. Compose ports remain loopback-only.
@@ -994,8 +1000,9 @@ described Stage 12 as pending or Apple-only.
 ### Dependencies installed
 
 - Added optional `inference-transformers` requirements for PyTorch, Transformers
-  and Accelerate; E5 local inference remains in `embedding-local`. `uv.lock` was
-  regenerated. No new system-wide dependency was installed in this stage.
+  and Accelerate, plus SciPy for the WAV reader; E5 local inference remains in
+  `embedding-local`. `uv.lock` was regenerated. No new system-wide dependency
+  was installed in this stage.
 - This checkout already had optional MLX and PyTorch packages from previous
   approved work; the local PyTorch build does not initialize reliably on this
   host.
@@ -1022,6 +1029,8 @@ described Stage 12 as pending or Apple-only.
   1,568,300,597 bytes peak process RSS; it returned the synthetic sentence and
   unloaded successfully. Actual Transformers Qwen/MedGemma/CUDA inference has
   not been run.
+- A clean Linux x86_64 CPU container run is pending after adding SciPy; the first
+  clean install failed specifically at the absent `scipy.signal` import.
 
 ### Blockers
 

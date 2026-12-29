@@ -519,6 +519,17 @@ resource estimates are not measured minimums. Docker configuration was parsed,
 not rebuilt or exercised across the other host operating systems. The Ubuntu CPU
 CI job is configured but has not run remotely.
 
+### Linux x86_64 CPU follow-up
+
+An initial disposable Linux x86_64 install exposed that the generic PyPI PyTorch
+wheel pulls CUDA runtime packages even on a CPU-only CI runner. That install was
+stopped before completion and the CI job was changed to install the official
+CPU-only wheel. The same clean Linux run also found that the WAV reader needs
+SciPy, which was previously available only through another optional extra. SciPy
+is now a direct member of `inference-transformers` and is explicitly installed
+in the CPU CI job. This correction was added to `uv.lock`. The subsequent clean
+Linux CPU run is recorded in the current progress checkpoint.
+
 ## GitHub publication verification (2026-12-29)
 
 - Re-ran the portable suite: **90 passed, 11 skipped**. The skips are six tests

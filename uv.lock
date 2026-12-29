@@ -390,6 +390,8 @@ inference-mlx = [
 ]
 inference-transformers = [
     { name = "accelerate" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "torch" },
     { name = "transformers" },
 ]
@@ -417,6 +419,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "python-multipart", specifier = ">=0.0.37" },
+    { name = "scipy", marker = "extra == 'inference-transformers'", specifier = ">=1.17.1" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "torch", marker = "extra == 'embedding-local'", specifier = ">=2.16.0" },
     { name = "torch", marker = "extra == 'inference-transformers'", specifier = ">=2.16.0" },

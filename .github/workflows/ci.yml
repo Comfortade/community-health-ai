@@ -18,10 +18,12 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
-      - run: uv sync --locked --extra inference-transformers
+      - run: uv sync --locked
+      - name: Install CPU-only PyTorch and portable model libraries
+        run: uv pip install --python .venv/bin/python --torch-backend=cpu "torch==2.16.0" "transformers==5.27.1" "accelerate==1.16.0" "scipy==1.17.1"
       - name: Verify portable CPU runtime dependencies
-        run: uv run python -c "import torch, transformers; assert torch.device('cpu').type == 'cpu'; print(f'PyTorch {torch.__version__}; Transformers {transformers.__version__}; CUDA available: {torch.cuda.is_available()}')"
-      - run: uv run pytest -q tests/test_runtime.py tests/test_transformers_adapters.py
+        run: uv run --no-sync python -c "import torch, transformers; assert torch.device('cpu').type == 'cpu'; print(f'PyTorch {torch.__version__}; Transformers {transformers.__version__}; CUDA available: {torch.cuda.is_available()}')"
+      - run: uv run --no-sync pytest -q tests/test_runtime.py tests/test_transformers_adapters.py
 
   backend:
     runs-on: macos-15
