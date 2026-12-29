@@ -155,7 +155,13 @@ function LoginPage(props: {
             <option value="">Choose an age range</option>
             <option value="prefer_not_to_answer">Prefer not to answer</option>
             <option value="child">Under 13</option>
-            <option value="adolescent">13–17</option><option value="adult">18–64</option><option value="older_adult">65 or older</option>
+            <option value="adolescent">13–17</option>
+            <option value="age_18_29">18–29</option>
+            <option value="age_30_39">30–39</option>
+            <option value="age_40_49">40–49</option>
+            <option value="age_50_59">50–59</option>
+            <option value="age_60_69">60–69</option>
+            <option value="age_70_plus">70 or older</option>
           </select>
           <label htmlFor="preferred-language">Preferred language</label>
           <select id="preferred-language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}>

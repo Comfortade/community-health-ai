@@ -387,7 +387,8 @@ facility occurred.
 ### Implemented
 
 - Account-free onboarding requires a first/preferred name and an age-group
-  choice; patients can explicitly choose “Prefer not to answer.” It creates
+  choice. Adult bands are 18–29, 30–39, 40–49, 50–59, 60–69 and 70+; patients
+  can explicitly choose “Prefer not to answer.” It creates
   opaque, expiring and revocable guest sessions.
   The API stores only a digest, uses an HttpOnly/SameSite cookie, and binds case
   access to that guest. Professional login and facility scope checks remain

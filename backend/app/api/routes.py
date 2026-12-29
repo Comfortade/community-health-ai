@@ -31,6 +31,7 @@ from app.db.session import SessionLocal, get_db
 from app.models import (
     Assessment,
     AssessmentReviewStatus,
+    AgeGroup,
     CaseConsent,
     CaseEvent,
     CaseEventType,
@@ -117,7 +118,8 @@ def create_guest_session(
             detail="choose an age group or explicitly prefer not to answer",
         )
     age_group = payload.get("age_group")
-    if age_group not in {None, "child", "adolescent", "adult", "older_adult"}:
+    valid_age_groups = {item.value for item in AgeGroup}
+    if age_group is not None and age_group not in valid_age_groups:
         raise HTTPException(status_code=422, detail="age group is invalid")
     patient_id = uuid4()
     patient = Patient(

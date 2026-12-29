@@ -769,3 +769,20 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   loopback. No test suite was run for this focused validation change.
 - Exact next action: refresh `http://127.0.0.1:5173` and verify onboarding asks
   for a name plus an age choice, including “Prefer not to answer.”
+
+## Adult age-range expansion
+
+- Replaced the broad adult choice with 18–29, 30–39, 40–49, 50–59 and 60–69,
+  plus a separate 70-or-older choice. Under-13, 13–17 and explicit prefer-not-to-
+  answer remain available. Legacy `adult` and `older_adult` values stay readable.
+- Expanded `AgeGroup`, the guest-session API allowlist and the database check
+  constraint. Applied Alembic revision `a71c9f24b650` to local PostgreSQL.
+- Updated the existing Playwright fixture to select `age_30_39`. No test suite was
+  run for this age-range change.
+- Files modified: `backend/app/models/enums.py`, `backend/app/api/routes.py`,
+  `frontend/src/App.tsx`, `frontend/e2e/portals.spec.ts`, migration
+  `a71c9f24b650`, README, AGENTS.md, implementation plan/report and this file.
+- Dependencies/models added: none. Active task: none. FastAPI health/status and
+  the Vite route responded after restart; the API remains in local inference
+  mode. Exact next action: refresh `http://127.0.0.1:5173` to see the updated
+  choices.

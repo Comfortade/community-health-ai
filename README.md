@@ -291,7 +291,8 @@ complete mock browser journey passed in desktop/mobile Chrome; native checks
 and a separate actual-model multimodal run are documented in
 `docs/implementation_report.md`. The PostGIS database contains GRID3 v4 records
 with v3 preserved as fallback. Patients can choose “Prefer not to answer” for
-age. The map’s external tiles may be unavailable
+age. Adult choices are 18–29, 30–39, 40–49, 50–59, and 60–69, with a separate
+70-or-older option. The map’s external tiles may be unavailable
 offline. Pidgin copy still needs native-speaker review, and Safari/iOS recording
 and camera flows still need manual verification. Urgency remains unassessed
 unless a clinician assigns it in the synthetic demo. No real hospital contact,

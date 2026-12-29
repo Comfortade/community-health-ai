@@ -11,10 +11,17 @@ class PreferredLanguage(StrEnum):
 
 
 class AgeGroup(StrEnum):
-    """Optional coarse age bands for demonstration records."""
+    """Age ranges collected at guest onboarding, plus legacy stored bands."""
 
     CHILD = "child"
     ADOLESCENT = "adolescent"
+    AGE_18_29 = "age_18_29"
+    AGE_30_39 = "age_30_39"
+    AGE_40_49 = "age_40_49"
+    AGE_50_59 = "age_50_59"
+    AGE_60_69 = "age_60_69"
+    AGE_70_PLUS = "age_70_plus"
+    # Keep previous values readable for existing local records and clients.
     ADULT = "adult"
     OLDER_ADULT = "older_adult"
 

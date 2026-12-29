@@ -123,9 +123,10 @@ trusted instructions and tool control.
   synthetic patient data only. Device coordinates need explicit consent and
   must stay local; never pass non-synthetic coordinates to OSRM. Pidgin copy is
   marked for native-speaker review. Guest onboarding requires a first or
-  preferred name plus an age-group choice; “prefer not to answer” is a valid
-  explicit choice. No autonomous triage or real hospital notifications may be
-  introduced.
+  preferred name plus an age-group choice. Adult age choices are 18–29, 30–39,
+  40–49, 50–59 and 60–69, plus 70 or older; “prefer not to answer” is also a
+  valid explicit choice. No autonomous triage or real hospital notifications
+  may be introduced.
 - Update `docs/progress.md` after every meaningful completed task. Update the
   implementation report and plan as implementation changes.
 - Make local Git commits at verified checkpoints. Never push without approval.

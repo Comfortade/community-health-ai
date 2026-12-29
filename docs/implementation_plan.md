@@ -314,8 +314,9 @@ manual compatibility review remains)
 - [x] S11.1 Replace patient bearer-token entry with anonymous guest onboarding,
   revocable server-side sessions, HttpOnly cookies, expiry and case ownership.
 - [x] S11.2 Redesign patient intake around a required first/preferred name and
-  age-group choice (including explicit prefer-not-to-answer), English/Pidgin,
-  natural-language complaints and optional mixed modality/body-region inputs.
+  age-group choice (including explicit prefer-not-to-answer and five adult
+  bands from 18–29 through 60–69 plus 70+), English/Pidgin, natural-language
+  complaints and optional mixed modality/body-region inputs.
 - [x] S11.3 Add original front/back body illustrations, accessible region
   selection with laterality and preserve selections as patient-reported evidence.
 - [ ] S11.4 Move language copy into separate resources and route speech
