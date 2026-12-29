@@ -1,7 +1,6 @@
 services:
   db:
-    image: wodby/postgres:17-postgis@sha256:d1152a4d908cd4a4a5dc1d18ea5190425e16da0784eb6bb18a3ca6598cfc8955
-    platform: linux/arm64
+    image: wodby/postgres:17-postgis
     environment:
       POSTGRES_DB: community_health_ai
       POSTGRES_USER: community_health_ai
@@ -19,6 +18,52 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ${API_BUILD_TARGET:-core}
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+psycopg://community_health_ai:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your untracked .env file}@db:5432/community_health_ai
+      INFERENCE_MODE: ${COMPOSE_INFERENCE_MODE:-mock}
+      INFERENCE_RUNTIME: ${INFERENCE_RUNTIME:-auto}
+      INFERENCE_DEVICE: ${INFERENCE_DEVICE:-auto}
+      CORS_ALLOWED_ORIGINS: http://127.0.0.1:5173,http://localhost:5173
+      UPLOAD_STORAGE_DIR: /app/data/uploads
+      DEMO_PROFESSIONAL_ACCOUNTS: ${DEMO_PROFESSIONAL_ACCOUNTS:-}
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./.tools:/app/.tools:ro
+      - ./data/uploads:/app/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://127.0.0.1:8765}
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

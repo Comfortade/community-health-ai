@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app.core.config import Settings
 
+from scripts.configure_compose_env import main as configure_compose_env
 from scripts.configure_demo_credentials import main as configure_demo_credentials
 
 
@@ -76,3 +77,33 @@ def test_demo_credential_setup_is_private_and_idempotent(tmp_path, monkeypatch, 
     configure_demo_credentials()
     assert Path(".env").read_text(encoding="utf-8") == first
     assert accounts not in capsys.readouterr().out
+
+
+def test_compose_environment_setup_is_private_and_idempotent(tmp_path, monkeypatch, capsys) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    monkeypatch.chdir(tmp_path)
+    Path(".env.example").write_text(
+        (repository / ".env.example").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
+    configure_compose_env()
+    first = Path(".env").read_text(encoding="utf-8")
+    assert "Local Compose settings are ready" in capsys.readouterr().out
+    password = next(
+        line.partition("=")[2]
+        for line in first.splitlines()
+        if line.startswith("POSTGRES_PASSWORD=")
+    )
+    database_url = next(
+        line.partition("=")[2]
+        for line in first.splitlines()
+        if line.startswith("DATABASE_URL=")
+    )
+    assert len(password) >= 40
+    assert database_url.startswith("postgresql+psycopg://community_health_ai:")
+    assert password in database_url
+    assert Path(".env").stat().st_mode & 0o777 == 0o600
+
+    configure_compose_env()
+    assert Path(".env").read_text(encoding="utf-8") == first
+    assert password not in capsys.readouterr().out

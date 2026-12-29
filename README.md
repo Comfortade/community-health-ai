@@ -79,7 +79,7 @@ flowchart LR
 | Database | PostgreSQL 17, PostGIS, pgvector; SQLite for a lightweight local demo and portable tests |
 | Frontend | React, TypeScript, Vite, Leaflet |
 | Interfaces | REST and Server-Sent Events |
-| Model runtime | MLX on Apple Silicon for Whisper, Qwen, and MedGemma; PyTorch/MPS or CPU for E5 |
+| Model runtime | PyTorch/Transformers on CPU, compatible NVIDIA CUDA, and Apple MPS; optional MLX on Apple Silicon |
 | Infrastructure and checks | Docker Compose, GitHub Actions, uv, Pytest, Ruff, Playwright |
 | Maps and routing | OpenStreetMap tiles; OSRM is restricted to explicitly synthetic coordinates |
 
@@ -105,6 +105,10 @@ The browser suite uses explicitly labeled mock inference. A separate actual-mode
 synthetic multimodal workflow was previously verified and is documented with
 the model revisions and detailed results in [`docs/models.md`](docs/models.md)
 and [`docs/implementation_report.md`](docs/implementation_report.md).
+The table above contains the previously measured native MLX run. A separate
+Transformers CPU run on the cached Whisper Small snapshot transcribed synthetic
+speech in **3,766 ms** with **1,568,300,597 bytes** peak process RSS. No actual
+Transformers CUDA or non-Apple host inference has been verified.
 
 ### Attribution and third-party restrictions
 
@@ -138,22 +142,36 @@ Local environments, Hugging Face caches, converted checkpoints, uploads,
 temporary browser output, and downloaded datasets belong in ignored local paths;
 they are not part of the repository structure or publication.
 
-## Prerequisites and storage
+## Prerequisites and supported configurations
 
-- Python **3.11** (pinned by `.python-version`) and uv **0.14 or later**.
-- Node.js **22 or newer** and npm. Node 22 is used by CI; the package declares
-  Node 18 as its package-level minimum.
-- Docker Engine and Docker Compose v2 for PostgreSQL/PostGIS/pgvector. The
-  lightweight SQLite demonstration does not require Docker.
-- Google Chrome installed locally for Playwright. The tests use the installed
-  browser and do not download a browser binary.
-- For the basic mock demo, allow a few GB for Python and npm dependencies.
-  Downloading all approved models requires about **10.4 GB** of model files,
-  plus cache/configuration and conversion headroom; reserve **20 GB or more**.
-- Native MLX inference requires a native Apple Silicon macOS process with Metal
-  access. Verification was on an M5 with 16 GB unified memory. The project has
-  not established a minimum supported device or verified MLX inference in Linux,
-  Docker, or a managed sandbox.
+- **Shared:** Docker Engine/Desktop with Docker Compose v2.30+ for the
+  containerized local stack; Git and several GB for container images and caches.
+- **Host development:** Python **3.11** and uv **0.14+** for the API; Node.js
+  **22+** and npm for the frontend. Node and Python are not needed on the host
+  when using the full Compose stack.
+- **Apple Silicon macOS:** MLX is an optional optimized runtime and must run in a
+  native ARM64 host process with Metal access. This path was verified on an M5
+  with 16 GB unified memory. MLX does not run inside the Linux Compose API.
+- **CPU:** PyTorch/Transformers runs on CPU on supported Python 3.11 systems.
+  CPU inference can be slow. Plan for at least 8 GB RAM for Whisper/E5, 16 GB
+  for Qwen, and **32 GB or more** for full precision MedGemma; these are planning
+  estimates, not measured minimums.
+- **NVIDIA CUDA:** Requires a CUDA-capable NVIDIA GPU, compatible host driver,
+  Docker GPU support for container use, and a PyTorch build with CUDA enabled.
+  About 16 GB VRAM is a practical starting point for the approved set, especially
+  unquantized MedGemma; no CUDA inference has been verified for this project.
+- **Storage:** The mock demo needs a few GB. The existing MLX checkpoints total
+  about 10.4 GB. Full Transformers-format model snapshots, including the original
+  gated MedGemma source, total about 15.6 GB; reserve **30 GB or more** for
+  caches and temporary files. Weights are never included in Git or Docker images.
+- **Browser checks:** Google Chrome is installed and verified. Firefox and
+  Playwright WebKit browsers are not installed in this environment; no browser
+  binaries were downloaded. The React frontend itself is OS-independent and
+  communicates with FastAPI using HTTP/SSE.
+
+The Compose PostgreSQL image is published for both `linux/amd64` and
+`linux/arm64`; Docker selects the host architecture. See the
+[Wodby PostgreSQL image documentation](https://github.com/wodby/postgres#readme).
 
 ## Quick start: PostgreSQL and mock AI
 
@@ -169,34 +187,7 @@ uv sync --locked
 cd frontend && npm ci && cd ..
 mkdir -p .tools
 cp .env.example .env
-```
-
-Generate a private random PostgreSQL password and write the URL into the ignored
-`.env` file. The script prints no credentials:
-
-```sh
-python3 - <<'PY'
-from pathlib import Path
-from secrets import token_urlsafe
-from urllib.parse import quote
-
-path = Path(".env")
-content = path.read_text(encoding="utf-8")
-password = token_urlsafe(32)
-values = {
-    "POSTGRES_PASSWORD": password,
-    "DATABASE_URL": (
-        "postgresql+psycopg://community_health_ai:"
-        f"{quote(password, safe='')}@127.0.0.1:5432/community_health_ai"
-    ),
-    "INFERENCE_MODE": "mock",
-}
-for key, value in values.items():
-    content = "\n".join(line for line in content.splitlines() if not line.startswith(f"{key}="))
-    content += f"\n{key}={value}"
-path.write_text(content.lstrip("\n") + "\n", encoding="utf-8")
-path.chmod(0o600)
-PY
+python3 scripts/configure_compose_env.py
 ```
 
 Start PostgreSQL, apply migrations, load the two fictional demonstration
@@ -206,7 +197,7 @@ facilities, and create private professional portal credentials if desired:
 docker compose up -d --wait db
 uv run alembic upgrade head
 PYTHONPATH=backend uv run python scripts/seed_demo_facilities.py
-uv run python scripts/configure_demo_credentials.py
+python3 scripts/configure_demo_credentials.py
 ```
 
 Start the API in one terminal:
@@ -243,6 +234,34 @@ Press `Ctrl+C` in the API and frontend terminals. Stop the database with
 `docker compose start db`, then run the API and frontend commands again. Avoid
 `docker compose down -v` unless you intend to delete the local database volume.
 
+## Full local Docker Compose stack
+
+The same loopback-only Compose stack runs on Docker Desktop for macOS/Windows
+and Docker Engine on Linux. It builds the FastAPI image and static React frontend
+for the host architecture, starts PostgreSQL/PostGIS/pgvector, and defaults to
+explicit mock inference. On Windows PowerShell, use `Copy-Item` for the template;
+the commands below work in PowerShell, macOS shells, and Linux shells:
+
+```powershell
+Copy-Item .env.example .env
+python scripts/configure_compose_env.py
+python scripts/configure_demo_credentials.py
+docker compose up -d --build --wait
+docker compose exec api /app/.venv/bin/alembic upgrade head
+docker compose exec api /app/.venv/bin/python /app/scripts/seed_demo_facilities.py
+```
+
+Open `http://127.0.0.1:5173`; the API stays on `http://127.0.0.1:8765`.
+The optional clinician and facility tokens are written only to the ignored `.env`.
+To watch logs, use `docker compose logs -f api frontend db`. Stop with
+`docker compose stop`; restart with `docker compose up -d`. `docker compose down`
+removes containers but preserves the database volume. Do not use `down -v` unless
+you intend to delete it.
+
+This Compose application is for local development/demonstration and is not a
+public deployment recipe. Ports bind to loopback. A public service needs separate
+TLS, authentication, data handling, security, and operational review.
+
 ## Execution modes
 
 ### A. Lightweight demonstration (no large model downloads)
@@ -258,15 +277,37 @@ not deployment.
 
 ### B. Actual local AI inference
 
-Native inference has been verified on Apple Silicon macOS. Start the API in a
-native terminal process with the exact approved local model files available.
-If model files or runtime support are missing, processing returns an error; it
-does not silently switch to mock output.
+Runtime selection is explicit and provider-independent. `INFERENCE_RUNTIME=auto`
+prefers MLX on native Apple Silicon when its optional packages are installed;
+otherwise it selects Transformers when available. Transformers supports PyTorch
+CPU, compatible NVIDIA CUDA, and Apple MPS. `INFERENCE_DEVICE=auto` selects an
+available accelerator before CPU. An explicit unsupported device is reported in
+`/api/v1/status` and inference returns an error. The service never changes to
+mock inference unless `INFERENCE_MODE=mock` is explicitly selected.
 
-Install the optional runtimes into the project `.venv`:
+For native CPU/CUDA/MPS Transformers inference, install the optional extra:
+
+```sh
+uv sync --locked --extra inference-transformers
+INFERENCE_MODE=local INFERENCE_RUNTIME=transformers INFERENCE_DEVICE=cpu \
+  .venv/bin/python -m uvicorn app.main:app --app-dir backend \
+  --host 127.0.0.1 --port 8765
+```
+
+For NVIDIA CUDA, use a PyTorch CUDA build compatible with the installed NVIDIA
+driver and selected GPU. PyTorch packaging changes over time; use the official
+[PyTorch install selector](https://pytorch.org/get-started/locally/) for the
+host platform and CUDA version, then verify `torch.cuda.is_available()` before
+setting `INFERENCE_DEVICE=cuda`. The project has no CUDA hardware test results.
+
+For Apple Silicon optimized inference, install the optional MLX extra and run
+the API in native macOS Python:
 
 ```sh
 uv sync --locked --extra inference-mlx --extra embedding-local
+INFERENCE_MODE=local INFERENCE_RUNTIME=mlx INFERENCE_DEVICE=auto \
+  .venv/bin/python -m uvicorn app.main:app --app-dir backend \
+  --host 127.0.0.1 --port 8765
 ```
 
 Authenticate with the official Hugging Face CLI device flow. The token is stored
@@ -280,8 +321,10 @@ HF_HOME=.tools/huggingface uv run hf auth whoami
 
 Before downloading MedGemma, sign in to Hugging Face in a browser and accept the
 Health AI Developer Foundations terms on the [official model page](https://huggingface.co/google/medgemma-1.5-4b-it).
-Only then download the approved, pinned revisions below. Model weights remain in
-ignored `.tools/hf-cache/`; do not commit or redistribute restricted files.
+Only then download the approved, pinned revisions below. The portable Transformers
+runtime needs the original gated Transformers-format snapshot; the MLX path uses
+the separately pinned 4-bit conversion. Model weights remain in ignored
+`.tools/hf-cache/`; do not commit or redistribute restricted files.
 
 ```sh
 HF_HOME=.tools/huggingface uv run hf download openai/whisper-small \
@@ -292,6 +335,8 @@ HF_HOME=.tools/huggingface uv run hf download Qwen/Qwen3.5-2B \
   --revision 15852e8c16360a2fea060d615a32b45270f8a8fc --cache-dir .tools/hf-cache
 HF_HOME=.tools/huggingface uv run hf download mlx-community/medgemma-1.5-4b-it-4bit \
   --revision 762746b7a72b0b68dd8fa3f9aea5dc3980674d23 --cache-dir .tools/hf-cache
+HF_HOME=.tools/huggingface uv run hf download google/medgemma-1.5-4b-it \
+  --revision 91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b --cache-dir .tools/hf-cache
 HF_HOME=.tools/huggingface uv run hf download intfloat/multilingual-e5-small \
   --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 --cache-dir .tools/hf-cache
 ```
@@ -314,9 +359,26 @@ PYTHONPATH=backend INFERENCE_MODE=local \
   .venv/bin/python scripts/native_multimodal_workflow.py
 ```
 
-Start the application API with `INFERENCE_MODE=local` to use the actual model
-adapters. Check `/api/v1/status` for the selected mode. Actual inference tests
-and mocked application tests are reported separately below.
+For the containerized CPU Transformers path, set these values in the ignored
+`.env`, then rebuild the API image:
+
+```text
+API_BUILD_TARGET=transformers
+COMPOSE_INFERENCE_MODE=local
+INFERENCE_RUNTIME=transformers
+INFERENCE_DEVICE=cpu
+```
+
+Run `docker compose up -d --build`. For NVIDIA CUDA, install Docker's NVIDIA GPU
+support, set `INFERENCE_DEVICE=cuda`, and run
+`docker compose -f docker-compose.yml -f docker-compose.cuda.yml up -d --build`.
+The model cache must already contain the exact approved local snapshots. The
+container has no network model fallback. On Apple Silicon, use the native host
+MLX command above for Metal acceleration; Linux containers use CPU or an exposed
+CUDA device, not Metal.
+
+Check `/api/v1/status` for selected runtime/device and runtime availability.
+Actual inference tests and mocked application tests are reported separately.
 
 ## GRID3 facility data
 
@@ -407,6 +469,19 @@ optional PostgreSQL/model tests are skipped by the default portable Pytest run.
 - **Apple Silicon inference fails:** run the API directly in native macOS Python,
   not inside Docker, Rosetta, or a sandbox without Metal access. Verify the Python
   process is ARM64 and that the optional MLX dependencies are installed in `.venv`.
+- **CUDA is not selected:** check `nvidia-smi`, host driver compatibility,
+  `torch.cuda.is_available()`, `INFERENCE_RUNTIME=transformers`, and
+  `INFERENCE_DEVICE=cuda`. Docker additionally needs its NVIDIA GPU runtime and
+  the `docker-compose.cuda.yml` override. Unsupported CUDA reports an error; it
+  does not substitute CPU unless `INFERENCE_DEVICE=auto` is selected.
+- **Transformers model is unavailable:** install
+  `uv sync --locked --extra inference-transformers`, download the exact pinned
+  source snapshot to `.tools/hf-cache`, and verify its configured path. MedGemma
+  requires accepted gated terms and the full source snapshot for Transformers.
+- **Firefox or Safari/WebKit browser test is unavailable:** this checkout has
+  only verified Chrome. Install the desired Playwright browser with its official
+  Playwright command only after reviewing the binary download; no browser binary
+  is downloaded by the normal test or CI commands.
 
 ## Safety, limitations, and license
 

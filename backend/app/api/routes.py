@@ -71,6 +71,7 @@ from app.schemas.workflow import (
 )
 from app.services.multimodal.fusion import EvidenceObservation
 from app.services.multimodal.local_inference import infer_case_evidence, transcribe_local
+from app.services.multimodal.runtime import inference_runtime_status
 from app.services.orchestration.workflow import run_case_workflow
 from app.services.referral.facilities import MockRouter, OSRMRouter, match_facilities
 from app.services.referral.lifecycle import (
@@ -265,6 +266,9 @@ def application_status(
         version="0.1.0",
         database_configured=bool(settings.database_url),
         inference_mode=settings.inference_mode,
+        **inference_runtime_status(
+            settings.inference_mode, settings.inference_runtime, settings.inference_device
+        ),
     )
 
 
@@ -380,8 +384,8 @@ async def _process_case_observations(
         raise HTTPException(
             status_code=503,
             detail=(
-                "Local model processing failed. Check the approved model cache and Apple Silicon "
-                "runtime, then retry. No mock result was substituted."
+                "Local model processing failed. Check the approved model files and configured "
+                "inference runtime/device, then retry. No mock result was substituted."
                 if settings.inference_mode == "local"
                 else "The deterministic workflow could not run; check local database configuration."
             ),

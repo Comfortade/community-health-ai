@@ -471,6 +471,54 @@ inspection. The API should run with `INFERENCE_MODE=local`; the browser test
 results above were produced in explicit mock mode. No remote Git push or public
 service deployment was performed.
 
+## Stage 12 — Platform-independent inference and local Compose (2026-12-29)
+
+**Implemented:** MLX remains optional and Apple Silicon only. Added a separate
+PyTorch/Transformers extra and providers for the same approved Whisper Small,
+African Voices Naija Small, Qwen3.5-2B and MedGemma 1.5 4B model families.
+Transformers providers use pinned local snapshots, structured contracts, lazy
+loading and explicit unload; they do not download weights or fall back to mock
+outputs. E5 continues to use the portable Transformers embedding provider. Runtime
+and device selection (`auto|mlx|transformers`, `auto|cpu|cuda|mps`) is visible in
+the status API. A failed or unsupported runtime is reported as unavailable.
+The FastAPI core and explicit mock mode remain usable without MLX or Transformers.
+
+Added portable API and static frontend Docker images, multi-architecture local
+Compose configuration, an optional NVIDIA CUDA override, and an idempotent local
+Compose environment initializer. Compose binds services to loopback. README and
+architecture docs now cover macOS, Windows and Linux host workflows, local model
+setup, Hugging Face/MedGemma access, resource estimates and limits. Added an
+Ubuntu CPU runtime/contract CI job. GitHub-hosted CI has not run.
+
+**Verification:** `pytest -q` passed **100**, skipped **11**. Skips include
+PostgreSQL-only and opt-in model checks. Ruff passed. `uv lock --check` passed.
+The frontend TypeScript check and production Vite build passed. Both normal and
+CUDA-override `docker compose config --quiet` checks passed. The prior Stage 11
+Playwright run passed **8/8** synthetic desktop/mobile Chrome tests. Firefox and
+Playwright WebKit browsers are unavailable on this host, so no Firefox/Safari
+browser claim is made. The frontend bundle is browser/host independent by
+construction, but only Chrome was exercised here.
+
+**Actual inference distinction:** the existing five-model smoke results in
+`docs/models.md` are actual MLX inference on Apple Silicon and remain verified.
+The new Transformers adapter tests use fake model boundaries; they are contract
+tests, not actual inference. The sandboxed PyTorch probe reports unavailable due
+to a native Xbyak startup abort, while an approved unsandboxed probe confirmed
+CPU and MPS availability on this Mac. A real Transformers CPU Whisper run then
+passed with the cached pinned checkpoint and synthetic speech: 3,766 ms latency,
+1,568,300,597 bytes peak RSS, correct transcript and successful unload. No
+actual Transformers CUDA, Windows/Linux host, or amd64 Compose image run has
+been performed.
+No models, browser binaries or system software were downloaded/installed for
+this stage.
+
+**Limitations:** standard PyPI model packages may need a host-compatible PyTorch
+build, particularly for CUDA. Model snapshots must be present locally before
+inference. The Transformers Whisper path currently accepts WAV only. Planning
+resource estimates are not measured minimums. Docker configuration was parsed,
+not rebuilt or exercised across the other host operating systems. The Ubuntu CPU
+CI job is configured but has not run remotely.
+
 ## GitHub publication verification (2026-12-29)
 
 - Re-ran the portable suite: **90 passed, 11 skipped**. The skips are six tests

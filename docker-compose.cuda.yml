@@ -1,0 +1,7 @@
+services:
+  api:
+    gpus: all
+    environment:
+      INFERENCE_MODE: local
+      INFERENCE_RUNTIME: transformers
+      INFERENCE_DEVICE: cuda

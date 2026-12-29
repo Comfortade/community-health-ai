@@ -925,3 +925,114 @@ the owner’s decision on commit author metadata and the eventual GitHub target.
   publication is approved later, configure the intended GitHub destination and
   push only after the user explicitly approves. Both local application servers
   remain on loopback; no remote is configured.
+
+## Stage 12 platform-independent runtime checkpoint
+
+Updated: 2026-12-29. This checkpoint supersedes earlier recovery text that
+described Stage 12 as pending or Apple-only.
+
+### Completed tasks
+
+- Added `INFERENCE_RUNTIME=auto|mlx|transformers` and
+  `INFERENCE_DEVICE=auto|cpu|cuda|mps` settings, capability discovery and
+  actionable unavailable-runtime status. The PyTorch probe runs in a child
+  process so a broken native wheel cannot abort the FastAPI process.
+- Kept MLX optional and native Apple Silicon only. Added lazy PyTorch/Transformers
+  Whisper, Qwen3.5-2B and MedGemma 1.5 4B adapters using pinned local snapshots,
+  structured provider contracts and explicit unload. Existing E5 Transformers
+  support covers portable embeddings. No inference path silently switches to
+  mocked output.
+- Split the portable `inference-transformers` optional dependency group from
+  `inference-mlx`; the core backend does not import either runtime eagerly.
+- Added CPU runtime/adapter contract tests and an Ubuntu Python 3.11 CPU CI job.
+  Adapter tests use injected fake model/processor objects and are documented as
+  contract tests, not actual-model inference.
+- Added portable API and frontend Docker build targets, dual-architecture local
+  Compose configuration, an optional NVIDIA CUDA override, and idempotent
+  `scripts/configure_compose_env.py`. Compose ports remain loopback-only.
+- Updated README, architecture, implementation report, and this recovery file
+  with host/Compose setup for macOS, Windows and Linux, resource estimates,
+  model snapshot requirements and limitations.
+- Chrome desktop/mobile journeys were verified in Stage 11 (8/8). Optional
+  Playwright Firefox/WebKit projects are configured, but those browsers are not
+  installed locally and no browser binaries were downloaded.
+
+### Currently active task
+
+- None. Stage 12 implementation and available local checks are complete.
+
+### Pending tasks and verification boundaries
+
+- Actual portable CPU Whisper inference passed outside the sandbox on this Mac,
+  using the cached pinned snapshot and synthetic speech. The sandboxed PyTorch
+  probe itself aborts at startup with an Xbyak error; the approved unsandboxed
+  probe reports CPU and MPS available. CPU model inference on Linux/Windows and
+  CUDA inference remain unverified; no hardware substitution or mock result is
+  claimed.
+- Windows and Linux host execution, amd64 Compose build/run, and Firefox/WebKit
+  browser journeys remain unverified. The Compose file parses on this host.
+- The Ubuntu CPU CI job is configured but has not run on GitHub. The host has no
+  Git remote, and no remote CI result exists.
+- Portable Transformers Whisper currently accepts WAV only. A compatible
+  PyTorch build may need to be selected for CUDA environments.
+
+### Files created or modified in Stage 12
+
+- Modified configuration/runtime: `pyproject.toml`, `uv.lock`, `.env.example`,
+  backend settings, status schema/routes, MLX/embedding routing and related tests.
+- Added runtime/providers: `backend/app/services/multimodal/runtime.py`,
+  `backend/app/services/multimodal/transformers_adapters.py`.
+- Added Compose/deployment files: `Dockerfile`, `.dockerignore`,
+  `docker-compose.cuda.yml`, `frontend/Dockerfile`, `frontend/.dockerignore`,
+  `frontend/nginx.conf`, `scripts/configure_compose_env.py`.
+- Tests/CI/docs: `tests/test_runtime.py`,
+  `tests/test_transformers_adapters.py`, updated API/config tests,
+  `.github/workflows/ci.yml`, `frontend/playwright.config.ts`, `AGENTS.md`,
+  `README.md`, `docs/architecture.md`, `docs/models.md`,
+  `docs/implementation_plan.md`, and `docs/implementation_report.md`.
+
+### Dependencies installed
+
+- Added optional `inference-transformers` requirements for PyTorch, Transformers
+  and Accelerate; E5 local inference remains in `embedding-local`. `uv.lock` was
+  regenerated. No new system-wide dependency was installed in this stage.
+- This checkout already had optional MLX and PyTorch packages from previous
+  approved work; the local PyTorch build does not initialize reliably on this
+  host.
+
+### Models downloaded
+
+- None during Stage 12. Portable adapters require previously downloaded pinned
+  snapshots; they set local-only loading and do not use online fallback.
+
+### Tests and checks
+
+- `pytest -q`: **100 passed, 11 skipped**.
+- `ruff check .`: passed.
+- `uv lock --check`: passed.
+- `npm run build`: TypeScript and production bundle passed.
+- `docker compose config --quiet` and the same command with
+  `docker-compose.cuda.yml`: both passed.
+- Runtime status probe safely returned `unavailable` for Transformers/MPS with
+  the local PyTorch Xbyak startup failure.
+- Prior mocked Chrome browser journey: **8/8** desktop/mobile cases. Firefox
+  and WebKit were unavailable and were not downloaded.
+- Actual MLX inference remains as recorded in the prior checkpoint and
+  `docs/models.md`. Actual Transformers CPU Whisper passed at 3,766 ms with
+  1,568,300,597 bytes peak process RSS; it returned the synthetic sentence and
+  unloaded successfully. Actual Transformers Qwen/MedGemma/CUDA inference has
+  not been run.
+
+### Blockers
+
+- Additional Transformers model verification needs a compatible PyTorch build
+  and sufficient resources. CUDA tests also need a compatible NVIDIA GPU/driver.
+  Firefox/WebKit verification needs those browsers already installed or separate
+  approval for browser downloads.
+
+### Exact next action
+
+- Stage 12 is implemented and verified to the extent possible on this host.
+  When a compatible CPU/CUDA host is available, run real-model checks there and
+  append measured results without changing the model set. No remote deployment
+  or GitHub push has been performed.

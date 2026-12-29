@@ -20,3 +20,7 @@ class StatusResponse(BaseModel):
     version: str
     database_configured: bool
     inference_mode: Literal["local", "mock"]
+    inference_runtime: Literal["mlx", "transformers", "mock", "unavailable"]
+    inference_device: str
+    inference_ready: bool
+    inference_issue: str

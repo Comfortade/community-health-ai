@@ -28,6 +28,9 @@ Any future urgency support must be reviewed by a qualified healthcare profession
   GitHub Actions for automated checks.
 - **Model integration:** provider-independent adapters so local and optional cloud
   providers can be changed without coupling domain services to a vendor SDK.
+- **Platform support:** local runtime selection between optional MLX and
+  PyTorch/Transformers providers. The API core starts without either framework;
+  Compose uses portable Linux images.
 
 ## Approved model strategy
 
@@ -42,14 +45,15 @@ Any future urgency support must be reviewed by a qualified healthcare profession
   prefixes.
 - No paid API usage initially.
 
-MLX runtimes are in the optional `inference-mlx` extra. Runtime imports and model
-loading are lazy. English Whisper Small, African Voices Naija Small and
-Qwen3.5-2B source weights are in the ignored project cache at pinned revisions.
-After the user completed gated-term acceptance, the pinned 4-bit MLX conversion
-of MedGemma was downloaded and verified; the original 8.6 GB BF16 weights were
-not downloaded. All four approved models passed synthetic native inference
-smoke checks on the Apple M5 outside the managed sandbox; the sandbox itself
-exposes no Metal device. Model outputs are evidence for review, not diagnoses.
+MLX runtimes are in the optional `inference-mlx` extra. PyTorch/Transformers
+providers are in `inference-transformers`; E5 also remains available through
+`embedding-local`. Runtime imports and model loading are lazy. Both providers use
+the same approved model families, revisions and structured contracts. Transformers
+loads only local snapshots and never fetches weights during inference. Native MLX
+model checks passed on the Apple M5. A real Transformers CPU run passed for
+Whisper Small with synthetic audio; actual Transformers Qwen/MedGemma and CUDA
+inference remain unverified. Model outputs are evidence for review, not
+diagnoses.
 
 ## Service boundaries
 
@@ -92,6 +96,22 @@ not produce a mock result. Tests can explicitly set `INFERENCE_MODE=mock`; the
 status response and portal banner identify this mode. E5 remains available to
 the retrieval provider, but no authoritative guidance corpus has been ingested,
 so patient assessment does not claim E5-backed clinical retrieval.
+
+`INFERENCE_RUNTIME=auto` selects MLX only on native Apple Silicon when all MLX
+packages are installed; otherwise it selects Transformers when its dependencies
+are installed. `INFERENCE_DEVICE=auto` selects an available CUDA or MPS device
+before CPU for Transformers. Explicit unavailable runtime/device choices are
+reported by `/api/v1/status` and fail inference with HTTP 503; they do not turn
+mock mode on. The API starts with only core dependencies, but local inference
+reports an unavailable runtime until an optional inference extra is installed.
+
+Docker Compose builds loopback-only API and frontend services plus PostgreSQL.
+The API image has a core/mock target and an optional Transformers target. The
+CUDA override requests NVIDIA devices from Docker and requires a compatible host
+driver/runtime. MLX stays in native host macOS Python. Compose selects the
+`linux/amd64` or `linux/arm64` database image for the host. Windows and macOS use
+Docker Desktop; Linux uses Docker Engine. This is a local prototype stack, not a
+public-deployment recipe.
 
 Facility location sharing is explicit and separate from case-detail sharing.
 PostGIS searches with a consented coordinate. OSRM is used only for a coordinate

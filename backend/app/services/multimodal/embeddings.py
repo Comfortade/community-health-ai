@@ -1,4 +1,4 @@
-"""Local multilingual E5 embeddings with query/passage formatting and MPS support."""
+"""Local multilingual E5 embeddings with query/passage formatting and portable devices."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app.services.multimodal.contracts import EmbeddingInput, EmbeddingResult
+from app.services.multimodal.runtime import available_torch_devices
 
 E5_MODEL_ID = "intfloat/multilingual-e5-small"
 E5_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
@@ -17,7 +18,7 @@ E5_MAX_LENGTH = 512
 
 
 class LocalE5EmbeddingProvider:
-    """Generate normalized E5 vectors on Apple Metal (MPS) or a local CPU."""
+    """Generate normalized E5 vectors on CPU, NVIDIA CUDA, or Apple MPS."""
 
     def __init__(
         self,
@@ -47,14 +48,18 @@ class LocalE5EmbeddingProvider:
     async def unload(self) -> None:
         """Release model references and clear the MPS allocator cache when used."""
         used_mps = self._device == "mps"
+        used_cuda = self._device == "cuda"
         self._model = None
         self._tokenizer = None
         self._device = None
-        if used_mps:
+        if used_mps or used_cuda:
             try:
                 import torch
 
-                torch.mps.empty_cache()
+                if used_mps:
+                    torch.mps.empty_cache()
+                else:
+                    torch.cuda.empty_cache()
             except (AttributeError, RuntimeError):
                 pass
 
@@ -108,19 +113,23 @@ def _format_text(text: str, task: str) -> str:
 
 
 def _load_e5(model_path: str, requested_device: str | None) -> tuple[Any, Any, str]:
-    """Load only local pinned files and prefer PyTorch's Apple MPS backend."""
+    """Load only local pinned files and choose a requested available device."""
     try:
         import torch
         from transformers import AutoModel, AutoTokenizer
     except Exception as exc:
         raise RuntimeError("local E5 inference dependencies are unavailable") from exc
 
-    if requested_device is not None:
+    available = available_torch_devices(torch)
+    if requested_device in (None, "auto"):
+        device = available[0]
+    elif requested_device in available:
         device = requested_device
-    elif torch.backends.mps.is_available():
-        device = "mps"
     else:
-        device = "cpu"
+        raise RuntimeError(
+            f"requested E5 device {requested_device!r} is unavailable; "
+            f"detected devices: {', '.join(available)}"
+        )
     tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
     model = AutoModel.from_pretrained(model_path, local_files_only=True)
     model.eval()

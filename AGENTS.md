@@ -74,9 +74,11 @@ trusted instructions and tool control.
   `.tools/native-mlx`; never download alternate models. Record actual native
   outputs separately from mocked suite results and include latency/process peak
   RSS, structured output validation and unload results.
-- PostgreSQL/PostGIS/pgvector runs in the ARM64 Compose service. Keep Apple
-  Metal inference in the host macOS process; Linux containers do not receive
-  the host MLX/GPU runtime.
+- PostgreSQL/PostGIS/pgvector and the optional API/frontend Compose stack support
+  Docker's `linux/arm64` and `linux/amd64` platforms. Keep MLX/Metal inference in
+  a native Apple Silicon macOS process; Linux containers do not receive Apple's
+  Metal runtime. Transformers inference can run in the host or the Linux API
+  container on CPU and compatible NVIDIA CUDA.
 - Stages 7–11 remain a research prototype: urgency is assigned only by a
   clinician or explicit synthetic fixture. A static facility directory may use
   attributed permitted source data, but live availability/capacity must stay
@@ -99,12 +101,17 @@ trusted instructions and tool control.
   guest cookie; never put a patient bearer token in frontend storage or URLs.
   Professional demo credentials remain role/facility scoped in browser session
   storage. Preserve the prototype notice and explicit consent.
-- Normal application inference uses approved cached local models. Deterministic
-  mock inference is selected explicitly with `INFERENCE_MODE=mock` for tests or
-  clearly labelled demonstrations. Never silently fall back from local models
-  to mocks. Keep ASR output unconfirmed until patient review and retain the
-  original recording and source IDs. Keep model loads sequential on Apple
-  Silicon and report unavailable Metal/model files as processing failures.
+- Normal application inference uses approved cached local models through the
+  configured runtime (`INFERENCE_RUNTIME=auto|mlx|transformers`) and device
+  (`INFERENCE_DEVICE=auto|cpu|cuda|mps`). MLX is optional and Apple Silicon only;
+  PyTorch/Transformers is optional and supports CPU, compatible NVIDIA CUDA, and
+  Apple MPS. The FastAPI core must start without either optional extra.
+  Deterministic mock inference is selected explicitly with `INFERENCE_MODE=mock`
+  for tests or labelled demonstrations. Never silently fall back from local
+  models to mocks or from an explicitly requested accelerator to CPU. Keep ASR
+  output unconfirmed until patient review and retain the original recording and
+  source IDs. Keep model loads sequential and report unavailable runtimes,
+  devices or model files as processing failures.
 - Stage 10 browser automation uses synthetic media and data only. Prefer the
   already-installed Google Chrome channel; if a browser binary download is
   needed, request approval first. Keep test servers on loopback. Browser/API

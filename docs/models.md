@@ -43,12 +43,9 @@ The model cache is under ignored `.tools/` and is intentionally not committed.
   package resolution succeeded. The managed sandbox cannot access a Metal device,
   while the host reports `Metal: Supported`; native smoke checks were therefore
   run outside the sandbox and passed for all four models.
-- These current package releases bring extra dependencies, including
-  Transformers and a 125 MB PyTorch wheel (on this Python 3.11 ARM64 target),
-  even though the selected inference paths are MLX. They remain confined to the
-  optional extra and are not imported by the core API. Do not build a separate
-  Transformers inference adapter unless the selected MLX route proves
-  incompatible with an approved model.
+- MLX is confined to the optional `inference-mlx` extra and is not imported by
+  the core API. A separate `inference-transformers` extra provides the portable
+  PyTorch path. Keep both runtimes behind the same provider contracts.
 - Use the approved original repository revisions as source weights. A local MLX
   conversion/quantization is a format change of the same model, not a model
   substitution. Record the conversion command/version and output digest.
@@ -104,6 +101,70 @@ their own provider/runtime setup and the process RSS high-water mark after each
 operation. Both outputs were finite, normalized, 384-dimensional vectors.
 Synthetic hybrid retrieval had previously ranked a wrist-related passage above
 an unrelated ankle passage.
+
+## Portable runtime implementation and verification
+
+The Transformers adapters use local, pinned Hugging Face snapshots only and
+never request remote weights during inference. English and Pidgin ASR use the
+approved Whisper checkpoints, Qwen uses the approved Qwen3.5-2B snapshot, and
+visual extraction uses the original gated MedGemma 1.5 4B snapshot. E5 remains
+available through its existing Transformers embedding provider. Each adapter
+implements the existing structured provider contract and explicitly unloads its
+model. Whisper portable inference currently accepts WAV files; other encodings
+fail clearly until a decoder is configured.
+
+`INFERENCE_RUNTIME=auto|mlx|transformers` and
+`INFERENCE_DEVICE=auto|cpu|cuda|mps` control runtime selection. MLX is limited to
+native Apple Silicon macOS. Transformers supports CPU, Apple MPS where the
+installed PyTorch build exposes it, and compatible NVIDIA CUDA. Auto selects
+MLX on native Apple Silicon if the complete MLX runtime is installed; otherwise
+it selects Transformers if its dependencies and a usable device are detected.
+Explicit unsupported choices report unavailable status and fail inference; they
+never switch to mock inference. The FastAPI core runs without either optional
+inference extra.
+
+Portable adapter tests inject fake model/processor boundaries and validate
+contracts, output parsing, local-path checks and lifecycle. They are not actual
+model inference. GitHub Actions includes an Ubuntu Python 3.11 CPU job that
+installs the portable extra and tests runtime/adapter contracts without model
+weights. The job is configured but has not yet run on GitHub.
+
+After the sandboxed probe reported an Xbyak startup failure, an approved
+unsandboxed check confirmed that the existing PyTorch 2.16.0 wheel initializes
+CPU and MPS on this Apple M5. A real Transformers CPU test then loaded the
+already-cached pinned Whisper Small snapshot, transcribed locally synthesized
+speech, validated the structured response and unloaded the model:
+
+| Model/runtime | Input/result | Latency | Peak process RSS |
+|---|---|---:|---:|
+| `openai/whisper-small`, Transformers CPU | Synthetic speech: “I hurt my wrist while lifting a small box.” Transcript matched. | 3,766 ms | 1,568,300,597 bytes (1,496 MiB) |
+
+The audio was generated with macOS `say`/`afconvert` in a temporary directory
+and deleted after the run. Peak RSS uses macOS `ru_maxrss` directly in bytes.
+This verifies the Whisper CPU adapter on this Apple Silicon host; it does not
+verify CPU inference on Linux/Windows or NVIDIA CUDA. Qwen and MedGemma actual
+Transformers inference remain unverified. The original gated MedGemma BF16
+snapshot is not cached, and no weights were downloaded for this check. The
+status probe's earlier unavailable result was specific to the sandbox boundary;
+it is not the host capability result.
+
+Platform verification includes native Apple Silicon macOS MLX inference and one
+actual Transformers CPU Whisper inference, and Chrome for the frontend's
+desktop/mobile browser journeys.
+Firefox and Playwright WebKit were unavailable locally, and no browser binaries
+were downloaded. Compose configuration validates on this host, but its images
+have not been rebuilt and exercised on Windows or Linux. The multi-architecture
+Compose configuration is intended for macOS, Windows and Linux hosts with
+Docker Compose; amd64, Windows-host and Linux-host execution remain unverified.
+
+Resource estimates are planning guidance, not measured minimums: allow about
+8 GB RAM for Whisper/E5, 16 GB for Qwen3.5-2B, and 32 GB or more for full
+precision MedGemma; a compatible NVIDIA GPU with about 16 GB VRAM is a practical
+starting point for the approved set. CPU inference is expected to be slow.
+Weights, runtime activations, context cache and concurrent processes change
+actual requirements. Load one model at a time and keep temporary disk space for
+snapshots and quantization/conversion artifacts. No CUDA or Windows/Linux model
+performance measurements are available.
 
 ## Attribution
 

@@ -8,6 +8,7 @@ from app.models.enums import EvidenceModality, ProcessingStatus
 from app.services.multimodal.adapters import (
     MEDGEMMA_ID,
     MEDGEMMA_REVISION,
+    MEDGEMMA_SOURCE_REVISION,
     QWEN_ID,
     QWEN_REVISION,
     WHISPER_ENGLISH_ID,
@@ -21,6 +22,12 @@ from app.services.multimodal.adapters import (
 from app.services.multimodal.contracts import LanguageInput, SpeechInput, VisionInput
 from app.services.multimodal.fusion import EvidenceObservation, ObservationState
 from app.services.multimodal.manager import ModelManager
+from app.services.multimodal.runtime import RuntimeSelection, resolve_runtime
+from app.services.multimodal.transformers_adapters import (
+    TransformersMedGemmaVisionProcessor,
+    TransformersQwenLanguageProcessor,
+    TransformersWhisperRecognizer,
+)
 from app.services.storage import PrivateFileStorage
 
 
@@ -30,21 +37,24 @@ async def transcribe_local(
     """Transcribe one patient recording through the language-selected approved model."""
     if evidence.modality is not EvidenceModality.AUDIO or not evidence.private_file_ref:
         raise ValueError("audio evidence is unavailable")
+    selection = _selection(settings)
     if language == "pcm":
-        model_path, model_id, revision = (
-            settings.whisper_pidgin_path,
-            WHISPER_PIDGIN_ID,
-            WHISPER_PIDGIN_REVISION,
+        model_id, revision = WHISPER_PIDGIN_ID, WHISPER_PIDGIN_REVISION
+        model_path = (
+            settings.whisper_pidgin_path
+            if selection.runtime == "mlx"
+            else settings.whisper_pidgin_transformers_path
         )
     else:
-        model_path, model_id, revision = (
-            settings.whisper_english_path,
-            WHISPER_ENGLISH_ID,
-            WHISPER_ENGLISH_REVISION,
+        model_id, revision = WHISPER_ENGLISH_ID, WHISPER_ENGLISH_REVISION
+        model_path = (
+            settings.whisper_english_path
+            if selection.runtime == "mlx"
+            else settings.whisper_english_transformers_path
         )
     path = storage.resolve_for_read(evidence.private_file_ref)
     manager = ModelManager(default_timeout_seconds=300)
-    provider = LocalWhisperRecognizer(model_path, model_id, revision)
+    provider = _speech_provider(model_path, model_id, revision, selection)
     manager.register("speech", lambda: _ready(provider))
     try:
         result = await manager.invoke(
@@ -78,11 +88,15 @@ async def infer_case_evidence(
         and item.original_content
         and item.processing_status is not ProcessingStatus.AWAITING_CONFIRMATION
     ]
+    image_items = [
+        item
+        for item in evidence_items
+        if item.modality is EvidenceModality.IMAGE and item.private_file_ref
+    ]
+    selection = _selection(settings) if text_items or image_items else None
     if text_items:
         manager = ModelManager(default_timeout_seconds=300)
-        provider = LocalQwenLanguageProcessor(
-            settings.qwen_model_path, model_revision=QWEN_REVISION
-        )
+        provider = _language_provider(settings, selection)
         manager.register("language", lambda: _ready(provider))
         try:
             for item in text_items:
@@ -114,16 +128,9 @@ async def infer_case_evidence(
         finally:
             await manager.unload_all()
 
-    image_items = [
-        item
-        for item in evidence_items
-        if item.modality is EvidenceModality.IMAGE and item.private_file_ref
-    ]
     if image_items:
         manager = ModelManager(default_timeout_seconds=300)
-        provider = LocalMedGemmaVisionProcessor(
-            settings.medgemma_model_path, model_revision=MEDGEMMA_REVISION
-        )
+        provider = _vision_provider(settings, selection)
         manager.register("vision", lambda: _ready(provider))
         try:
             for item in image_items:
@@ -175,3 +182,41 @@ async def infer_case_evidence(
 
 async def _ready(provider):
     return provider
+
+
+def _selection(settings: Settings) -> RuntimeSelection:
+    return resolve_runtime(settings.inference_runtime, settings.inference_device)
+
+
+def _speech_provider(model_path, model_id, revision, selection):
+    if selection.runtime == "mlx":
+        return LocalWhisperRecognizer(model_path, model_id, revision)
+    return TransformersWhisperRecognizer(
+        model_path, model_id, revision, device=selection.device
+    )
+
+
+def _language_provider(settings: Settings, selection: RuntimeSelection | None):
+    if selection is None:
+        raise RuntimeError("local inference runtime was not resolved")
+    if selection.runtime == "mlx":
+        return LocalQwenLanguageProcessor(settings.qwen_model_path, model_revision=QWEN_REVISION)
+    return TransformersQwenLanguageProcessor(
+        settings.qwen_transformers_path,
+        model_revision=QWEN_REVISION,
+        device=selection.device,
+    )
+
+
+def _vision_provider(settings: Settings, selection: RuntimeSelection | None):
+    if selection is None:
+        raise RuntimeError("local inference runtime was not resolved")
+    if selection.runtime == "mlx":
+        return LocalMedGemmaVisionProcessor(
+            settings.medgemma_model_path, model_revision=MEDGEMMA_REVISION
+        )
+    return TransformersMedGemmaVisionProcessor(
+        settings.medgemma_transformers_path,
+        model_revision=MEDGEMMA_SOURCE_REVISION,
+        device=selection.device,
+    )

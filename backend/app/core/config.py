@@ -28,6 +28,36 @@ class Settings(BaseSettings):
     guest_session_hours: int = Field(default=24, gt=0, le=168)
     cookie_secure: bool = False
     inference_mode: Literal["local", "mock"] = "local"
+    inference_runtime: Literal["auto", "mlx", "transformers"] = "auto"
+    inference_device: Literal["auto", "cpu", "cuda", "mps"] = "auto"
+    whisper_english_transformers_path: Path = Field(
+        default=Path(
+            ".tools/hf-cache/models--openai--whisper-small/snapshots/"
+            "973afd24965f72e36ca33b3055d56a652f456b4d"
+        ),
+        validation_alias=AliasChoices("CHAI_WHISPER_EN_TRANSFORMERS_PATH"),
+    )
+    whisper_pidgin_transformers_path: Path = Field(
+        default=Path(
+            ".tools/hf-cache/models--Africanvoice--african_voices_naija_small/snapshots/"
+            "8d67396f7e2ab94181eb8c63b62115b2246b8299"
+        ),
+        validation_alias=AliasChoices("CHAI_WHISPER_PCM_TRANSFORMERS_PATH"),
+    )
+    qwen_transformers_path: Path = Field(
+        default=Path(
+            ".tools/hf-cache/models--Qwen--Qwen3.5-2B/snapshots/"
+            "15852e8c16360a2fea060d615a32b45270f8a8fc"
+        ),
+        validation_alias=AliasChoices("CHAI_QWEN_TRANSFORMERS_PATH"),
+    )
+    medgemma_transformers_path: Path = Field(
+        default=Path(
+            ".tools/hf-cache/models--google--medgemma-1.5-4b-it/snapshots/"
+            "91850547d9f0b2fdd21aa7c5f4f3d1a8a52c243b"
+        ),
+        validation_alias=AliasChoices("CHAI_MEDGEMMA_TRANSFORMERS_PATH"),
+    )
     whisper_english_path: Path = Field(
         default=Path(".tools/native-mlx/english-whisper"),
         validation_alias=AliasChoices("CHAI_WHISPER_EN_MLX_PATH", "WHISPER_ENGLISH_PATH"),

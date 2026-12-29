@@ -348,3 +348,33 @@ patient can review/edit information and see what is simulated; professional
 facility authorization remains enforced; actual model failures do not silently
 yield mock findings; no unvalidated urgency or real notifications are added;
 verification claims match tests actually run.
+
+## Stage 12 — Platform-independent local inference and deployment
+
+- [x] S12.1 Keep MLX optional for native Apple Silicon and introduce explicit
+  runtime/device configuration with safe auto-detection and actionable errors.
+- [x] S12.2 Implement PyTorch/Transformers Whisper, Qwen, MedGemma and E5 paths
+  behind the same contracts, loading only approved pinned local snapshots.
+- [x] S12.3 Keep the FastAPI core and mock workflows usable without MLX,
+  Transformers, model weights, CUDA or Metal; never silently substitute mocks.
+- [x] S12.4 Add CPU adapter/runtime contract tests and a portable CPU CI job;
+  clearly separate mocked adapter tests from actual-model inference results.
+- [x] S12.5 Remove architecture-specific Compose assumptions and add local
+  Compose API/frontend targets plus optional NVIDIA CUDA override.
+- [x] S12.6 Document host and Compose workflows for macOS, Windows and Linux,
+  Hugging Face model setup, resource estimates, runtime limits and unsupported
+  configurations.
+- [x] S12.7 Verify Chrome desktop/mobile journeys and configure Firefox/WebKit
+  only when their browsers are already available; do not download binaries
+  without explicit authorization.
+- [x] S12.8 Update architecture, progress and implementation report; verify API
+  status, regressions, frontend build and Compose configuration; commit locally.
+
+**Acceptance:** implemented and locally checked with the limitations recorded
+in `docs/models.md`; actual CPU/CUDA inference and non-Apple Compose hosts remain
+unverified. All approved model adapters implement the same structured
+interfaces; MLX remains optional; CPU and compatible CUDA are supported by the
+portable path; platform/device and model-cache failures are clear; backend and
+frontend can run through a loopback-only Compose stack on both amd64 and arm64;
+tests do not download models or silently use mocked inference; claims distinguish
+verified and intended platforms.

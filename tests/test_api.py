@@ -59,6 +59,10 @@ def test_status_endpoint_returns_non_sensitive_configuration(client: TestClient)
     assert body["version"] == "0.1.0"
     assert body["database_configured"] is True
     assert body["inference_mode"] == "mock"
+    assert body["inference_runtime"] == "mock"
+    assert body["inference_device"] == "none"
+    assert body["inference_ready"] is True
+    assert body["inference_issue"] == ""
     assert "database_url" not in body
 
 
