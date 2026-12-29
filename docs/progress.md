@@ -848,12 +848,12 @@ history scan is clean.
 - GitHub-hosted CI has not run because this local repository has no remote; no
   remote was added and nothing was pushed. CI can run after the user approves
   GitHub publication and configures a repository.
-- Rewrote the 23 original reachable commits and pruned their refs/reflogs. The
-  final local checkpoint brought the audited history to 24 commits and 367
-  unique reachable Git blobs. The post-commit scan found no credential-bearing database URLs,
-  old static demo credentials, Hugging Face/GitHub/AWS token patterns, private
-  key headers or JWT-like tokens. No `.env`, model-weight or dataset paths are
-  present in reachable history. `git fsck` found no unreachable objects.
+- Rewrote the original local history and pruned its backup refs/reflogs. The
+  post-rewrite scan checked all reachable commits and found no credential-bearing
+  database URLs, old static demo credentials, Hugging Face/GitHub/AWS token
+  patterns, private key headers or JWT-like tokens. No `.env`, model-weight or
+  dataset paths are present in reachable history. `git fsck` found no
+  unreachable objects.
 - No repository-wide project license has been selected. The README states this
   so model/data licenses are not mistaken for a source-code license.
 - Manual project limitations remain: native-speaker Pidgin review, actual
