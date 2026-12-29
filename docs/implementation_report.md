@@ -516,8 +516,10 @@ this stage.
 build, particularly for CUDA. Model snapshots must be present locally before
 inference. The Transformers Whisper path currently accepts WAV only. Planning
 resource estimates are not measured minimums. Docker configuration was parsed,
-not rebuilt or exercised across the other host operating systems. The Ubuntu CPU
-CI job is configured but has not run remotely.
+not rebuilt or exercised across the other host operating systems. The first
+GitHub Actions run failed before job creation due malformed YAML in a `run:`
+command. That syntax and a shellcheck warning are fixed, and actionlint passes;
+the next push will trigger a new hosted run.
 
 ### Linux x86_64 CPU follow-up
 

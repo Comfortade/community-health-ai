@@ -22,7 +22,7 @@ jobs:
       - name: Install CPU-only PyTorch and portable model libraries
         run: uv pip install --python .venv/bin/python --torch-backend=cpu "torch==2.16.0" "transformers==5.27.1" "accelerate==1.16.0" "scipy==1.17.1"
       - name: Verify portable CPU runtime dependencies
-        run: uv run --no-sync python -c "import torch, transformers; assert torch.device('cpu').type == 'cpu'; print(f'PyTorch {torch.__version__}; Transformers {transformers.__version__}; CUDA available: {torch.cuda.is_available()}')"
+        run: uv run --no-sync python -c "import torch, transformers; assert torch.device('cpu').type == 'cpu'; print(torch.__version__, transformers.__version__, torch.cuda.is_available())"
       - run: uv run --no-sync pytest -q tests/test_runtime.py tests/test_transformers_adapters.py
 
   backend:
@@ -90,7 +90,7 @@ jobs:
           npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 > .tools/ci-web.log 2>&1 &
       - name: Wait for local servers
         run: |
-          for attempt in {1..60}; do
+          for _ in {1..60}; do
             if curl --fail --silent http://127.0.0.1:8765/health >/dev/null && curl --fail --silent http://127.0.0.1:5173/ >/dev/null; then exit 0; fi
             sleep 1
           done

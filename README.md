@@ -437,7 +437,9 @@ mobile Playwright tests with a temporary SQLite database. The workflow currently
 installs the CPU-only PyTorch wheel for its portable runtime/adapter contract job
 to avoid pulling Linux CUDA libraries onto a CPU runner. It does not run
 PostgreSQL integration or actual model inference. It has not been run on GitHub
-because this checkout has no configured remote.
+successfully yet: its first run failed before job creation due a YAML quoting
+error. The error is fixed and actionlint passes; the next push triggers a clean
+hosted run.
 
 Verified local results: **100 backend tests passed** in the portable suite;
 **8 PostgreSQL integration tests passed** separately; **8/8 Playwright cases

@@ -979,7 +979,8 @@ described Stage 12 as pending or Apple-only.
 - Windows and Linux host execution, amd64 Compose build/run, and Firefox/WebKit
   browser journeys remain unverified. The Compose file parses on this host.
 - The Ubuntu CPU CI job is configured but has not run on GitHub. The host has no
-  Git remote, and no remote CI result exists.
+  remote CI result yet for its corrected workflow; this checkpoint's initial
+  push triggered a startup failure before any jobs were created.
 - Portable Transformers Whisper currently accepts WAV only. A compatible
   PyTorch build may need to be selected for CUDA environments.
 
@@ -1034,6 +1035,10 @@ described Stage 12 as pending or Apple-only.
   SciPy `1.17.1`; CUDA availability false as expected; all **8** runtime/adapter
   tests passed. Docker Desktop ran the amd64 image under emulation on Apple
   Silicon. Container removed after completion; no models were present.
+- The first hosted Actions run failed before creating jobs because a colon in a
+  `run:` command was parsed as invalid YAML. Fixed the command and unused-shell-
+  variable warning; actionlint now passes. The fix is committed locally and is
+  ready for the next push-triggered CI run.
 
 ### Blockers
 
@@ -1046,7 +1051,6 @@ described Stage 12 as pending or Apple-only.
 
 ### Exact next action
 
-- Stage 12 is implemented and verified to the extent possible on this host.
-  When a compatible CPU/CUDA host is available, run real-model checks there and
-  append measured results without changing the model set. No remote deployment
-  or GitHub push has been performed.
+- Push the local workflow syntax fix and inspect the new GitHub Actions run. The
+  project remains private. CUDA actual inference still needs a compatible
+  NVIDIA host; append that result separately when available.
