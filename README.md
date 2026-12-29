@@ -380,7 +380,9 @@ Verified local results: **91 backend tests passed** in the portable suite;
 passed** in desktop/mobile Chrome using mock inference; all **5 native model
 smoke checks passed** separately using actual local models and synthetic inputs.
 Ruff, locked uv resolution, frontend production build, and PostgreSQL Alembic
-drift check passed. Details and measurements are in
+drift check passed. A clean temporary copy also passed `uv sync --locked`,
+`npm ci`, and `npm run build` with the existing Python 3.11 interpreter. Details
+and measurements are in
 [`docs/implementation_report.md`](docs/implementation_report.md). The 11
 optional PostgreSQL/model tests are skipped by the default portable Pytest run.
 

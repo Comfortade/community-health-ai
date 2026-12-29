@@ -887,6 +887,10 @@ history scan is clean.
   was removed after verification.
 - GitHub Actions remains configured but has not run on GitHub; this checkout has
   no remote. No history rewrite was performed during this checkpoint.
+- A clean temporary copy of the committed tree passed `uv sync --locked`,
+  `npm ci`, and `npm run build` with the existing Python 3.11 interpreter. The
+  first offline attempt found an uncached wheel; the final run used normal package
+  registries, installed only into the temporary copy, and removed it afterward.
 
 ### Active task
 

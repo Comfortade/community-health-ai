@@ -529,3 +529,8 @@ service deployment was performed.
   matches. No author metadata was rewritten during this checkpoint. The working
   tree still needs the final local publication checkpoint commit. GitHub-hosted
   CI has not run because no remote is configured.
+- A fresh temporary copy of the committed repository passed `uv sync --locked`,
+  `npm ci`, and `npm run build` using the existing Python 3.11 interpreter.
+  Offline reproduction could not use one uncached Python wheel, so the successful
+  check used normal package registries. No model or system-wide software was
+  installed; the temporary copy was removed.
