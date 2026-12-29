@@ -1,247 +1,429 @@
 # Community Health AI
 
-Community Health AI is a research prototype for multilingual, multimodal injury
-intake and healthcare navigation in Nigeria. It explores how a person can explain
-an injury in English or Nigerian Pidgin, add audio or an image, review what the
-system extracted, and prepare information for a healthcare professional.
+A local-first research prototype for multilingual injury intake, evidence review,
+and healthcare navigation in Nigeria.
 
-**This is not a medical device or a clinical service.** It does not diagnose,
+## Problem
+
+People in resource-constrained settings may face barriers describing an injury,
+communicating across languages and formats, and finding a suitable place to seek
+care. This prototype explores ways to improve communication, support structured
+injury assessment by professionals, and navigate local facility information.
+
+It is **not a medical device or clinical service**. It does not diagnose,
 autonomously triage, dispatch emergency services, or contact real hospitals. Use
-synthetic information only. A healthcare professional must review every case.
-If an injury may be an emergency, seek emergency care directly; do not wait for
-this software or an online referral.
+synthetic information only. If an injury may be an emergency, seek emergency care
+directly; do not wait for this software or a digital referral.
 
-## What works
+## Implemented features
 
-- Mobile-responsive patient and professional portals in English and Nigerian
-  Pidgin, with a guest patient session and age-range choices.
-- Text, WAV audio, and image intake; transcript correction; structured evidence
-  with source and model provenance; follow-up questions and resumable cases.
-- Explicit professional review, consent-based matching against local facility
-  records, simulated referrals, and facility journey milestones.
-- REST APIs and Server-Sent Events (SSE) for portal updates.
-- A mock inference mode for deterministic testing and a local-first model mode
-  for the approved checkpoints. The UI reports which mode is active.
-- PostgreSQL/PostGIS/pgvector migrations and integration coverage. SQLite is
-  available for a lightweight local demonstration.
+- Patient access without registration, using a revocable guest session.
+- English and Nigerian Pidgin patient flows.
+- Natural-language, audio, image, and structured body-location intake.
+- Local-first speech, language, vision, and embedding model adapters; explicit
+  mock mode for repeatable testing.
+- Structured late multimodal fusion that keeps source and model provenance.
+- Adaptive follow-up questions, transcript correction, and resumable cases.
+- Healthcare professional review; clinical urgency remains unassessed until a
+  professional records a review.
+- Consent-based geospatial facility matching using PostGIS and local facility
+  records.
+- Simulated referral notifications and real-time portal updates over SSE.
+- Patient journey tracking for en-route, arrived, and admitted states.
 
-The facility dataset and facility matching are informational. Imported records
-do not verify whether a facility is open, capable, available, or appropriate for
-a particular injury. The demo referral, acceptance, notification, and journey
-states are stored locally and simulated.
+Facility matching and all referral, notification, acceptance, and journey events
+are demonstration workflows. No real provider is notified or contacted, and a
+facility record does not establish that it is open, suitable, or available.
+
+## Application screenshots
+
+These captures use synthetic patient details and mock AI. Automated map tiles
+are blocked; the facility screenshot shows the local demonstration map and
+fictional facilities.
+
+| View | Screenshot |
+|---|---|
+| Patient welcome | ![Patient welcome screen](docs/images/patient-welcome.png) |
+| Multimodal intake | ![Synthetic text, audio, and image intake](docs/images/multimodal-intake.png) |
+| Assessment summary | ![Synthetic assessment summary with urgency unassessed](docs/images/assessment-summary.png) |
+| Facility map | ![Fictional facility results and map](docs/images/facility-map.png) |
+| Healthcare professional dashboard | ![Synthetic professional case dashboard](docs/images/professional-dashboard.png) |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  P[Patient portal<br/>React + TypeScript] -->|REST / SSE| API[FastAPI modular monolith]
-  C[Clinician and facility portals] -->|REST / SSE| API
-  API --> IN[Intake and case services]
-  IN --> WF[LangGraph workflow]
-  WF --> FU[Structured late fusion<br/>source-linked observations]
-  FU --> AD[Provider-independent adapters]
-  AD --> ASR[Whisper Small<br/>English]
-  AD --> PCM[African Voices<br/>Naija Small]
-  AD --> LLM[Qwen3.5-2B]
-  AD --> VIS[MedGemma 1.5 4B]
+  Patient[Patient portal<br/>React + TypeScript] -->|REST / SSE| API[FastAPI modular monolith]
+  Pro[Clinician and facility portals] -->|REST / SSE| API
+  API --> Intake[Intake and case services]
+  Intake --> Graph[LangGraph orchestration]
+  Graph --> Fusion[Structured late multimodal fusion<br/>source-linked observations]
+  Fusion --> Adapters[Provider-independent model adapters]
+  Adapters --> Whisper[Whisper Small<br/>English ASR]
+  Adapters --> Naija[African Voices Naija Small<br/>Pidgin ASR]
+  Adapters --> Qwen[Qwen3.5-2B<br/>language understanding]
+  Adapters --> MedGemma[MedGemma 1.5 4B<br/>visual evidence]
+  API --> Retrieval[Hybrid keyword + vector retrieval]
+  Retrieval --> E5[Multilingual E5 Small]
   API --> DB[(PostgreSQL<br/>PostGIS + pgvector)]
-  API --> RET[Hybrid keyword/vector retrieval]
-  RET --> E5[Multilingual E5 Small]
-  API --> FAC[Facility matching and simulated referrals]
-  FAC --> ROUTE[OSRM adapter<br/>synthetic coordinates only]
+  API --> Referral[Facility matching and<br/>simulated referral services]
+  Referral --> OSRM[OSRM adapter<br/>synthetic coordinates only]
 ```
 
-Models run locally on compatible Apple Silicon hardware when installed and
-available. The repository contains adapters and instructions, not model weights.
-Tests use explicit mock providers; mock results are identified as such.
+## Technology stack
 
-## Technology
-
-| Area | Stack |
+| Area | Used technology |
 |---|---|
-| Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy, Alembic, Psycopg, HTTPX |
-| Workflow and retrieval | LangGraph, structured multimodal fusion, keyword + vector retrieval |
-| Data | PostgreSQL, PostGIS, pgvector; SQLite for lightweight demos and tests |
+| Backend and API | Python 3.11, FastAPI, Pydantic Settings, SQLAlchemy, Alembic, Psycopg, HTTPX, Uvicorn |
+| Workflow and evidence | LangGraph, Pydantic evidence contracts, structured late fusion, adaptive clarification |
+| Database | PostgreSQL 17, PostGIS, pgvector; SQLite for a lightweight local demo and portable tests |
 | Frontend | React, TypeScript, Vite, Leaflet |
-| Interfaces | REST, Server-Sent Events |
-| Local inference | MLX adapters on Apple Silicon; optional PyTorch/MPS or CPU E5 path |
-| Quality and CI | Pytest, Ruff, Playwright, GitHub Actions, Docker Compose |
-| Mapping and routing | OpenStreetMap tiles; OSRM only for explicitly synthetic locations |
+| Interfaces | REST and Server-Sent Events |
+| Model runtime | MLX on Apple Silicon for Whisper, Qwen, and MedGemma; PyTorch/MPS or CPU for E5 |
+| Infrastructure and checks | Docker Compose, GitHub Actions, uv, Pytest, Ruff, Playwright |
+| Maps and routing | OpenStreetMap tiles; OSRM is restricted to explicitly synthetic coordinates |
 
-## Models and measured inference
+### Models and inference performance
 
-The following measurements were recorded on an Apple Silicon M5 Mac with 16 GB
-unified memory, using short synthetic inputs and one model per process. Latency
-includes lazy loading where it occurred. RSS is the operating-system process
-high-water mark, not memory attributable only to model weights. These are smoke
-measurements, not throughput or clinical-quality benchmarks.
+The measurements below are actual native smoke-test results from an Apple
+Silicon M5 Mac with 16 GB unified memory. Inputs were synthetic; each model ran
+in a fresh process and passed its output-contract and unload checks. Latency
+includes lazy load when it occurred. Peak RSS is the process high-water mark,
+not model-only memory. These are engineering smoke measurements, not throughput
+or clinical-quality benchmarks.
 
-| Purpose and model | Access / license | Smoke latency | Process peak RSS |
+| Model and purpose | Access / license | Latency | Process peak RSS |
 |---|---|---:|---:|
-| English speech — [Whisper Small](https://huggingface.co/openai/whisper-small) | Apache-2.0, public | 2.21 s | 558,940,160 B |
-| Nigerian Pidgin speech — [African Voices Naija Small](https://huggingface.co/Africanvoice/african_voices_naija_small) | Apache-2.0, public | 1.60 s | 717,438,976 B |
-| Language understanding — [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | Apache-2.0, public | 6.93 s | 846,528,512 B |
-| Visual evidence — [MedGemma 1.5 4B](https://huggingface.co/google/medgemma-1.5-4b-it) | Gated; Health AI Developer Foundations terms apply; approved 4-bit MLX conversion used | 6.67 s | 1,944,813,568 B |
-| Embeddings — [Multilingual E5 Small](https://huggingface.co/intfloat/multilingual-e5-small), query | MIT, public | 3.25 s | 949,796,864 B |
-| Embeddings — Multilingual E5 Small, passage | MIT, public | 79 ms | 953,319,424 B |
+| [Whisper Small](https://huggingface.co/openai/whisper-small), English speech | Apache-2.0, public | 2,212 ms | 558,940,160 B |
+| [African Voices Naija Small](https://huggingface.co/Africanvoice/african_voices_naija_small), Pidgin speech | Apache-2.0, public | 1,603 ms | 717,438,976 B |
+| [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B), language understanding | Apache-2.0, public | 6,934 ms | 846,528,512 B |
+| [MedGemma 1.5 4B](https://huggingface.co/google/medgemma-1.5-4b-it), visual evidence | Gated; Health AI Developer Foundations terms; approved 4-bit MLX conversion used | 6,666 ms | 1,944,813,568 B |
+| [Multilingual E5 Small](https://huggingface.co/intfloat/multilingual-e5-small), query embedding | MIT, public | 3,250 ms | 949,796,864 B |
+| Multilingual E5 Small, passage embedding | MIT, public | 79 ms | 953,319,424 B |
 
-A separate actual-model synthetic Pidgin workflow used African Voices, Qwen, and
-MedGemma together. It completed in 46.6 seconds and produced seven structured
-observations from six evidence records. This is distinct from the browser suite,
-which uses mock AI to keep tests repeatable. See [the implementation report](docs/implementation_report.md)
-and [model revisions, licenses, and provenance](docs/models.md) for context.
+The browser suite uses explicitly labeled mock inference. A separate actual-model
+synthetic multimodal workflow was previously verified and is documented with
+the model revisions and detailed results in [`docs/models.md`](docs/models.md)
+and [`docs/implementation_report.md`](docs/implementation_report.md).
 
-Model artifacts are not included in this repository. To run local inference,
-obtain each model from its linked source, use its pinned revision in
-`docs/models.md`, and follow its license and access conditions. MedGemma requires
-the user to obtain access and accept the applicable terms. Do not commit model
-weights or credentials. The default install and test suite do not download models
-or require gated access.
+### Attribution and third-party restrictions
 
-## Patient and professional workflow
+- The African Voices model card requests citation of EqualyzAI and the African
+  Voices Team (2025), and identifies Whisper Small as its base model. See the
+  [model card](https://huggingface.co/Africanvoice/african_voices_naija_small#citation).
+- MedGemma is governed by the Health AI Developer Foundations terms. Users must
+  review and accept the terms on Hugging Face before downloading gated source
+  files. The 4-bit conversion does not remove the source model's restrictions.
+  See the [MedGemma model page](https://huggingface.co/google/medgemma-1.5-4b-it).
+- Model names, pinned revisions, model-card links, runtime choices, and the
+  remaining attributions are listed in [`docs/models.md`](docs/models.md).
+- Core Python and frontend dependencies retain their own licenses in package
+  metadata and lockfiles. A project license does not relicense those packages,
+  model weights, or external data.
 
-1. A patient selects a language, enters a preferred name and age range, and
-   describes the concern in their own words.
-2. The patient can attach audio and an image. Speech is transcribed for patient
-   correction; visual and language outputs are kept as attributed evidence.
-3. The patient answers follow-up questions and reviews the summary. Urgency stays
-   **unassessed** unless a healthcare professional records a review.
-4. With separate consent to share case details and location, the patient can
-   search demonstration facilities. Matching can use the local GRID3 dataset;
-   synthetic facilities are clearly marked.
-5. A professional can review the case and record an urgency value. A referral
-   and its notifications are simulated. The facility portal can accept the
-   referral and record en-route, arrived, and admitted milestones.
+## Repository structure
 
-All sample content and automated workflow inputs are synthetic. No real hospital
-is contacted, no emergency response is initiated, and no paid API is used.
-
-## Screenshots
-
-These desktop and mobile captures show synthetic patient and clinician flows
-with **Mock AI test mode** enabled. The map tiles are intentionally unavailable
-in the automated environment.
-
-| Patient summary — desktop | Clinician review — desktop |
-|---|---|
-| ![Synthetic patient summary in desktop Chrome](docs/assets/screenshots/desktop-patient-summary.png) | ![Synthetic clinician review in desktop Chrome](docs/assets/screenshots/desktop-clinician-review.png) |
-
-| Patient summary — mobile | Clinician review — mobile |
-|---|---|
-| ![Synthetic patient summary in mobile Chrome](docs/assets/screenshots/mobile-patient-summary.png) | ![Synthetic clinician review in mobile Chrome](docs/assets/screenshots/mobile-clinician-review.png) |
-
-## Installation and execution
-
-Requirements: Python 3.11, uv, Node.js/npm, and Git. Docker is needed only for
-PostgreSQL/PostGIS integration tests. No model weights are needed for the
-mock-mode demonstration. Commands below run from the repository root.
-
-```sh
-uv sync --locked
-mkdir -p .tools
+```text
+backend/app/          API routes, settings, database, ORM, schemas, services
+alembic/              database migrations
+frontend/src/         patient and professional portals
+frontend/e2e/         desktop/mobile browser workflows
+scripts/              facility import, demo setup, and native model checks
+tests/                unit, API, PostgreSQL, and opt-in model tests
+docs/                 architecture, plans, provenance, reports, and images
+data/                 runtime upload location (ignored; not source data)
 ```
 
-Start a local mock-mode API and frontend in separate terminals:
+Local environments, Hugging Face caches, converted checkpoints, uploads,
+temporary browser output, and downloaded datasets belong in ignored local paths;
+they are not part of the repository structure or publication.
+
+## Prerequisites and storage
+
+- Python **3.11** (pinned by `.python-version`) and uv **0.14 or later**.
+- Node.js **22 or newer** and npm. Node 22 is used by CI; the package declares
+  Node 18 as its package-level minimum.
+- Docker Engine and Docker Compose v2 for PostgreSQL/PostGIS/pgvector. The
+  lightweight SQLite demonstration does not require Docker.
+- Google Chrome installed locally for Playwright. The tests use the installed
+  browser and do not download a browser binary.
+- For the basic mock demo, allow a few GB for Python and npm dependencies.
+  Downloading all approved models requires about **10.4 GB** of model files,
+  plus cache/configuration and conversion headroom; reserve **20 GB or more**.
+- Native MLX inference requires a native Apple Silicon macOS process with Metal
+  access. Verification was on an M5 with 16 GB unified memory. The project has
+  not established a minimum supported device or verified MLX inference in Linux,
+  Docker, or a managed sandbox.
+
+## Quick start: PostgreSQL and mock AI
+
+The repository has no published Git remote yet. After the owner creates and
+approves a GitHub repository, clone its actual URL, then run these commands from
+the project root. The clone command intentionally uses a placeholder because no
+remote URL is configured here.
 
 ```sh
-INFERENCE_MODE=mock \
-  .venv/bin/python -m uvicorn app.main:app --app-dir backend \
+git clone <approved-repository-url> community-health-ai
+cd community-health-ai
+uv sync --locked
+cd frontend && npm ci && cd ..
+mkdir -p .tools
+cp .env.example .env
+```
+
+Generate a private random PostgreSQL password and write the URL into the ignored
+`.env` file. The script prints no credentials:
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+from secrets import token_urlsafe
+from urllib.parse import quote
+
+path = Path(".env")
+content = path.read_text(encoding="utf-8")
+password = token_urlsafe(32)
+values = {
+    "POSTGRES_PASSWORD": password,
+    "DATABASE_URL": (
+        "postgresql+psycopg://community_health_ai:"
+        f"{quote(password, safe='')}@127.0.0.1:5432/community_health_ai"
+    ),
+    "INFERENCE_MODE": "mock",
+}
+for key, value in values.items():
+    content = "\n".join(line for line in content.splitlines() if not line.startswith(f"{key}="))
+    content += f"\n{key}={value}"
+path.write_text(content.lstrip("\n") + "\n", encoding="utf-8")
+path.chmod(0o600)
+PY
+```
+
+Start PostgreSQL, apply migrations, load the two fictional demonstration
+facilities, and create private professional portal credentials if desired:
+
+```sh
+docker compose up -d --wait db
+uv run alembic upgrade head
+PYTHONPATH=backend uv run python scripts/seed_demo_facilities.py
+uv run python scripts/configure_demo_credentials.py
+```
+
+Start the API in one terminal:
+
+```sh
+INFERENCE_MODE=mock .venv/bin/python -m uvicorn app.main:app --app-dir backend \
   --host 127.0.0.1 --port 8765
 ```
 
+Start the frontend in a second terminal:
+
 ```sh
-cd frontend
-npm ci
+cd community-health-ai/frontend
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173`. The API is at `http://127.0.0.1:8765`, with
-interactive documentation at `/docs`. The patient flow uses a revocable guest
-session. Professional login requires a credential supplied by the local
-operator; there are no built-in credentials. Configure
-`DEMO_PROFESSIONAL_ACCOUNTS` in an untracked `.env` using privately generated
-values before using the professional portals. Never use the demonstration
-authentication scheme for a public deployment.
+Open `http://127.0.0.1:5173`. API health is at `/health`, status is at
+`/api/v1/status`, and Swagger is at `http://127.0.0.1:8765/docs`.
 
-To use PostgreSQL/PostGIS/pgvector, copy `.env.example` to the ignored `.env`,
-set a private `POSTGRES_PASSWORD`, configure a PostgreSQL `DATABASE_URL`, then:
+### Patient and professional demonstration access
+
+Patients start at the welcome screen and create a revocable guest session; no
+account or bearer token is needed. For professional portal access, run
+`scripts/configure_demo_credentials.py` before starting the API. It generates
+random clinician and facility credentials in the ignored `.env` without printing
+them. Read the appropriate value locally from `.env` and enter it into the
+password field. Never paste it into source code, a screenshot, an issue, or a
+public message. These credentials are for a private local demonstration only.
+
+### Stop and restart
+
+Press `Ctrl+C` in the API and frontend terminals. Stop the database with
+`docker compose stop db`; its volume remains for the next run. Restart with
+`docker compose start db`, then run the API and frontend commands again. Avoid
+`docker compose down -v` unless you intend to delete the local database volume.
+
+## Execution modes
+
+### A. Lightweight demonstration (no large model downloads)
+
+Use the Quick Start above. It explicitly sets `INFERENCE_MODE=mock`, so synthetic
+transcripts and deterministic test outputs are labeled as mock. It uses the
+local PostgreSQL service and fictional facility seeds. To skip Docker entirely,
+copy `.env.example` to `.env`, create `.tools`, and run
+`PYTHONPATH=backend .venv/bin/python scripts/init_browser_test_db.py` followed by
+`PYTHONPATH=backend .venv/bin/python scripts/seed_demo_facilities.py`; then start
+the API with `INFERENCE_MODE=mock`. This SQLite path is for a local demonstration,
+not deployment.
+
+### B. Actual local AI inference
+
+Native inference has been verified on Apple Silicon macOS. Start the API in a
+native terminal process with the exact approved local model files available.
+If model files or runtime support are missing, processing returns an error; it
+does not silently switch to mock output.
+
+Install the optional runtimes into the project `.venv`:
 
 ```sh
-docker compose up -d db
-.venv/bin/alembic upgrade head
+uv sync --locked --extra inference-mlx --extra embedding-local
 ```
 
-Compose binds PostgreSQL to loopback. The default application database is local
-SQLite under ignored `.tools/`; no password is embedded in source or configuration.
+Authenticate with the official Hugging Face CLI device flow. The token is stored
+outside Git under ignored `.tools/` storage; do not put it in shell history or
+source code:
 
-For local model inference, install the optional inference dependencies described
-in `pyproject.toml`, acquire the exact approved model revisions listed in
-`docs/models.md`, and set `INFERENCE_MODE=local`. The model cache and converted
-artifacts belong under ignored `.tools/`. On Apple Silicon, the MLX adapters need
-native Metal access. The server fails explicitly if a configured local model is
-unavailable; it does not silently switch to mocks.
+```sh
+HF_HOME=.tools/huggingface uv run hf auth login
+HF_HOME=.tools/huggingface uv run hf auth whoami
+```
 
-## Tests, lint, and CI
+Before downloading MedGemma, sign in to Hugging Face in a browser and accept the
+Health AI Developer Foundations terms on the [official model page](https://huggingface.co/google/medgemma-1.5-4b-it).
+Only then download the approved, pinned revisions below. Model weights remain in
+ignored `.tools/hf-cache/`; do not commit or redistribute restricted files.
+
+```sh
+HF_HOME=.tools/huggingface uv run hf download openai/whisper-small \
+  --revision 973afd24965f72e36ca33b3055d56a652f456b4d --cache-dir .tools/hf-cache
+HF_HOME=.tools/huggingface uv run hf download Africanvoice/african_voices_naija_small \
+  --revision 8d67396f7e2ab94181eb8c63b62115b2246b8299 --cache-dir .tools/hf-cache
+HF_HOME=.tools/huggingface uv run hf download Qwen/Qwen3.5-2B \
+  --revision 15852e8c16360a2fea060d615a32b45270f8a8fc --cache-dir .tools/hf-cache
+HF_HOME=.tools/huggingface uv run hf download mlx-community/medgemma-1.5-4b-it-4bit \
+  --revision 762746b7a72b0b68dd8fa3f9aea5dc3980674d23 --cache-dir .tools/hf-cache
+HF_HOME=.tools/huggingface uv run hf download intfloat/multilingual-e5-small \
+  --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 --cache-dir .tools/hf-cache
+```
+
+The approved MedGemma MLX conversion is a quantized format of the selected model,
+not a replacement model. The project does not bundle either the original gated
+weights or the conversion. Run native synthetic model checks (the script uses
+one fresh process per model and may fetch only its pinned Whisper converter if
+that converter is not already cached):
+
+```sh
+.venv/bin/python scripts/native_model_smoke.py
+```
+
+To run the synthetic speech-plus-image LangGraph workflow on macOS, which uses
+the system `say` and `afconvert` utilities:
+
+```sh
+PYTHONPATH=backend INFERENCE_MODE=local \
+  .venv/bin/python scripts/native_multimodal_workflow.py
+```
+
+Start the application API with `INFERENCE_MODE=local` to use the actual model
+adapters. Check `/api/v1/status` for the selected mode. Actual inference tests
+and mocked application tests are reported separately below.
+
+## GRID3 facility data
+
+The project can use **GRID3 NGA Health Facilities v4.0**, a static source layer
+covering all 36 Nigerian states and the FCT. The published layer reports 70,235
+source features. The local import accepted 58,529 records with usable location
+and source identifiers and skipped 11,706 that could not be spatially indexed.
+Attribution is **GRID3 NGA Health Facilities v4.0, GRID3/CIESIN, CC BY 4.0**.
+The source is not bundled with this repository. See the [GRID3 Nigeria data page](https://grid3.org/geospatial-data-nigeria),
+[official dataset record](https://data.grid3.org/datasets/GRID3::grid3-nga-health-facilities-v4-0),
+and [`docs/facility_data.md`](docs/facility_data.md) for provenance.
+
+After configuring the local database, acquire and import the public dataset:
+
+```sh
+.venv/bin/python scripts/download_grid3_v4.py
+PYTHONPATH=backend .venv/bin/python scripts/import_grid3_v4.py
+```
+
+The downloader validates item ID, expected count, coverage, required fields,
+resumable pages, and the final checksum. Source data remains under ignored
+`.tools/datasets/`. The older v3.0 layer is preserved as a fallback. Facility
+capabilities and live availability remain unknown unless independently verified.
+
+## Tests and CI
+
+Run portable backend tests and lint:
 
 ```sh
 .venv/bin/pytest -q
 .venv/bin/ruff check .
+```
+
+With the Compose database running, PostgreSQL integration checks and schema
+drift check are:
+
+```sh
+TEST_DATABASE_URL="$(PYTHONPATH=backend .venv/bin/python -c 'from app.core.config import Settings; print(Settings().database_url)')" \
+  .venv/bin/pytest -q -m postgresql tests/integration
+.venv/bin/alembic check
+```
+
+Build and exercise the frontend with installed Chrome:
+
+```sh
 cd frontend
 npm run build
 npm run test:e2e
 ```
 
-The portable backend tests use isolated synthetic data and mock inference.
-PostgreSQL integration tests are optional and use the Compose service. Playwright
-uses installed Google Chrome, with desktop and mobile viewports, generated WAV
-and PNG inputs, and synthetic portal/referral workflows. It does not download a
-browser. GitHub Actions runs locked backend tests and lint, frontend production
-build, and browser tests against a temporary SQLite database and short-lived
-synthetic credentials. CI does not download model weights.
+The browser suite needs a local API and frontend, a SQLite test database, and
+generated process-local clinician/facility tokens. It runs mocked AI workflows;
+it does not download models or a browser. GitHub Actions configures locked Python
+dependencies, backend tests and Ruff, the frontend production build, and desktop/
+mobile Playwright tests with a temporary SQLite database. The workflow currently
+does not run PostgreSQL integration or native model tests. It has not been run on
+GitHub because this checkout has no configured remote.
 
-For measured native smoke tests, see `scripts/native_model_smoke.py` and the
-commands in [the implementation report](docs/implementation_report.md). Those
-checks need the approved local artifacts and native inference runtime; they are
-separate from ordinary tests and are not a clinical evaluation.
+Verified local results: **91 backend tests passed** in the portable suite;
+**8 PostgreSQL integration tests passed** separately; **8/8 Playwright cases
+passed** in desktop/mobile Chrome using mock inference; all **5 native model
+smoke checks passed** separately using actual local models and synthetic inputs.
+Ruff, locked uv resolution, frontend production build, and PostgreSQL Alembic
+drift check passed. Details and measurements are in
+[`docs/implementation_report.md`](docs/implementation_report.md). The 11
+optional PostgreSQL/model tests are skipped by the default portable Pytest run.
 
-## Data attribution
+## Troubleshooting
 
-- Facility matching can use [GRID3 Nigeria Health Facilities v4.0](https://data.grid3.org/datasets/GRID3::grid3-nga-health-facilities-v4-0),
-  attributed to GRID3 and licensed CC BY 4.0. The source dataset is not committed;
-  download and import instructions and provenance are in [docs/facility_data.md](docs/facility_data.md).
-- Model names, source repositories, pinned revisions, licenses, and the
-  African Voices model attribution (EqualyzAI and African Voices Team, 2025)
-  are listed in [docs/models.md](docs/models.md).
-  Follow each source's attribution and access terms when redistributing or
-  deploying a model.
-- Generated tests use synthetic audio, images, names, complaints, and locations.
-  No private patient dataset is included.
+- **Database connection fails:** check `docker compose ps` and
+  `docker compose logs db`; ensure `.env` has the same generated password in
+  `POSTGRES_PASSWORD` and the encoded `DATABASE_URL`. The service binds to
+  loopback port 5432. Run migrations after the database is healthy.
+- **Model unavailable:** confirm `INFERENCE_MODE=local`, that the requested
+  revision is downloaded in `.tools/hf-cache`, and that the paths in `.env`
+  match `docs/models.md`. Run `scripts/native_model_smoke.py` for isolated
+  diagnostics. The API does not fallback to mock inference.
+- **MedGemma download denied:** authenticate with `HF_HOME=.tools/huggingface
+  uv run hf auth login`, then accept the Health AI Developer Foundations terms
+  in the browser on the original model page. Follow any separate terms presented
+  for the quantized repository.
+- **Recording or upload does not work:** open the app through `localhost` or
+  `127.0.0.1` so the browser treats it as a secure local context. Confirm the
+  browser microphone permission and try WAV or a supported image. MP3, FLAC, and
+  Ogg ASR may need an approved decoder; no system-wide FFmpeg install is included.
+- **Apple Silicon inference fails:** run the API directly in native macOS Python,
+  not inside Docker, Rosetta, or a sandbox without Metal access. Verify the Python
+  process is ARM64 and that the optional MLX dependencies are installed in `.venv`.
 
-## Clinical safety and known limits
+## Safety, limitations, and license
 
-- This prototype does not diagnose, recommend treatment, or autonomously assign
-  clinical urgency. Its urgency state remains unassessed until a professional
-  review is recorded; the workflow does not encode a validated triage protocol.
-- AI output is evidence extraction for review, may be incorrect or incomplete,
-  and must not be treated as clinical truth. A user correction is preserved as
-  distinct evidence.
-- Referral notifications and facility milestones are simulated. No actual
-  hospital, emergency service, clinician, or patient is contacted.
-- The application is a local research prototype, not production-ready for
-  personal health information. Its demonstration authentication, storage,
-  retention, monitoring, availability, and governance controls are not suitable
-  for real care.
-- Nigerian Pidgin terminology needs review by a native speaker. Safari/iOS media
-  permissions and codecs need device testing. GRID3 records are not proof of
-  current operations or service availability.
-
-## Project license
-
-There is no repository-wide `LICENSE` file yet. The model and dataset licenses
-listed above apply to those separate materials; they do not set a license for
-this project's source code. Confirm the project's source license before inviting
-reuse or contributions.
-
-See [architecture](docs/architecture.md), [implementation stages](docs/implementation_plan.md),
-[verified implementation report](docs/implementation_report.md), and the
-resumable checkpoint in [docs/progress.md](docs/progress.md).
+- No autonomous clinical triage, diagnosis, treatment recommendation, emergency
+  dispatch, or real-hospital notification is implemented. Urgency starts
+  unassessed and requires a professional review; no validated triage protocol is
+  configured.
+- Model outputs may be wrong or incomplete. Audio transcripts need patient
+  correction; image observations are preliminary evidence only. A healthcare
+  professional must review every case.
+- Referral notifications and facility journey milestones are simulated. GRID3 is
+  static, non-exhaustive, and not proof that a listed site is operating or able
+  to provide a service. OSRM never receives non-synthetic patient coordinates.
+- This local research prototype is not suitable for identifiable health
+  information or real care. Authentication, retention, operations, security,
+  governance, and availability controls need substantial work. Nigerian Pidgin
+  text needs native-speaker review; Safari/iOS media behavior needs device tests.
+- There is no repository-wide source `LICENSE` yet. **Recommendation:** Apache
+  License 2.0 for original project code, subject to owner approval. It is a
+  widely used permissive license with express patent provisions; it would not
+  grant rights to third-party model weights, dataset contents, trademarks, or
+  other separately licensed material. See the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.html).

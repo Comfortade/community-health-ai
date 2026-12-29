@@ -787,14 +787,14 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   mode. Exact next action: refresh `http://127.0.0.1:5173` to see the updated
   choices.
 
-## GitHub publication preparation (complete)
+## GitHub publication preparation (checkpoint update)
 
 ### Completed
 
 - Replaced the README with current project scope, architecture diagram, stack,
   patient/professional workflow, safety limits, model measurements, attribution,
-  setup and test instructions. Added four fresh desktop/mobile screenshots from
-  the synthetic mock-mode Playwright journey.
+  setup and test instructions. Added five desktop screenshots from the
+  synthetic mock-mode Playwright journey at `docs/images/`.
 - Removed built-in patient and professional bearer credentials from runtime,
   frontend, sample environment, tests and CI source. Automated tests now generate
   random process-local credentials; CI masks generated credentials. PostgreSQL
@@ -802,7 +802,8 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   ignored SQLite under `.tools/`.
 - Added ignores for downloaded dataset formats and local SQLite files. Pinned
   `actions/setup-python` by immutable commit and removed browser-report upload.
-- Verification after changes: Pytest **90 passed, 11 optional tests skipped**;
+- Verification before this checkpoint update: Pytest **90 passed, 11 optional
+  tests skipped**;
   PostgreSQL integration **8 passed**; Alembic detected no upgrade operations;
   Ruff and `uv lock --check` passed; frontend production build passed; Playwright
   passed **8/8** desktop/mobile synthetic browser tests, including the blank
@@ -859,6 +860,60 @@ history scan is clean.
 - Manual project limitations remain: native-speaker Pidgin review, actual
   Safari/iOS media testing, clinical protocol validation, and independent
   facility status/capability verification.
+
+### Publication README and screenshot refresh — 2026-12-29
+
+- Replaced the earlier four images under `docs/assets/screenshots/` with five
+  synthetic-only desktop captures under `docs/images/`: patient welcome,
+  multimodal intake, assessment summary, facility map, and professional
+  dashboard. The Playwright capture code is in `frontend/e2e/portals.spec.ts`.
+- Added `scripts/configure_demo_credentials.py`; it creates random local
+  professional portal tokens once, stores them in ignored `.env` with mode
+  `0600`, and never prints the values. `tests/test_config.py` checks privacy and
+  idempotence.
+- Corrected the README PostgreSQL integration command so it reads the configured
+  URL without shell-sourcing values that can contain spaces.
+- Dependencies installed: none. Models or datasets downloaded: none. No secrets
+  or patient information were added to tracked files.
+- Final portable suite: **91 passed, 11 skipped** (6 PostgreSQL checks and 5
+  native model checks excluded from the default run). Ruff and `uv lock --check`
+  passed. Frontend production build passed. PostgreSQL integration: **8 passed**
+  after migrations on a separate temporary Compose project; Alembic drift check
+  passed. Playwright: **8/8 passed** in desktop/mobile Chrome using mock AI and
+  synthetic data. All five requested screenshots were produced.
+- A first PostgreSQL attempt found an older persistent volume password did not
+  match the newly generated ignored local `.env`. That volume was preserved. The
+  final integration run used an isolated project/port and its temporary volume
+  was removed after verification.
+- GitHub Actions remains configured but has not run on GitHub; this checkout has
+  no remote. No history rewrite was performed during this checkpoint.
+
+### Active task
+
+Publication preparation is locally verified. The remaining publication gate is
+the owner’s decision on commit author metadata and the eventual GitHub target.
+
+### Pending tasks and blocker
+
+- All 26 existing commits use one local placeholder author identity. Per the
+  request, this checkpoint does not rewrite author/committer history. The owner
+  must provide the desired public name/email and explicitly approve a history
+  rewrite before it can be corrected.
+- No remote URL exists, so clone instructions necessarily show a placeholder
+  and hosted CI cannot be claimed as passing. There is no selected project-level
+  LICENSE file; Apache-2.0 is a recommendation in README only.
+- Tests passed: portable Python 91/11, PostgreSQL 8/8, Playwright 8/8, frontend
+  production build, Ruff, uv lock validation, Alembic drift, and five prior
+  native-model smoke checks (documented separately). No test failure remains in
+  the final runs.
+- Files changed in this checkpoint: `README.md`, `frontend/e2e/portals.spec.ts`,
+  `tests/test_config.py`, `scripts/configure_demo_credentials.py`, five files in
+  `docs/images/`, removed four superseded screenshots from
+  `docs/assets/screenshots/`, and this checkpoint.
+- Exact next action: owner supplies the desired commit author name and email and
+  explicitly approves rewriting the local commit metadata. After that review,
+  configure the intended GitHub remote and wait for a separate explicit approval
+  before any push or public deployment.
 
 ### Exact next action
 

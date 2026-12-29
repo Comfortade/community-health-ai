@@ -3,7 +3,18 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 const api = process.env.CHAI_TEST_API_URL ?? "http://127.0.0.1:8765";
-const screenshotDir = "./test-results/screenshots";
+const screenshotDir = "../docs/images";
+
+async function savePublicDemoScreenshot(
+  page: Page,
+  projectName: string,
+  filename: string,
+  fullPage = true,
+) {
+  if (projectName !== "desktop-chrome") return;
+  await mkdir(screenshotDir, { recursive: true });
+  await page.screenshot({ path: join(screenshotDir, filename), fullPage });
+}
 
 async function signIn(page: Page, role: "patient" | "clinician" | "facility") {
   await page.goto("/");
@@ -59,12 +70,16 @@ test("guest patient journey, professional review, consented referral and updates
     await page.route("https://*.tile.openstreetmap.org/**", (route) => route.abort());
   }
   try {
+    await patient.goto("/");
+    await expect(patient.getByRole("heading", { name: "Welcome" })).toBeVisible();
+    await savePublicDemoScreenshot(patient, testInfo.project.name, "patient-welcome.png");
     await signIn(patient, "patient");
     await patient.getByLabel("Tell us wetin dey worry you.").fill(complaint);
     await patient.getByLabel("Choose photo or audio").setInputFiles([
       { name: "synthetic-speech.wav", mimeType: "audio/wav", buffer: syntheticWav() },
       { name: "synthetic-shape.png", mimeType: "image/png", buffer: syntheticPng() },
     ]);
+    await savePublicDemoScreenshot(patient, testInfo.project.name, "multimodal-intake.png");
     await patient.getByText("Show where you feel it (optional)").click();
     await expect(patient.getByRole("img", { name: "Original front view of a human body" })).toBeVisible();
     await expect(patient.getByRole("img", { name: "Original back view of a human body" })).toBeVisible();
@@ -86,8 +101,7 @@ test("guest patient journey, professional review, consented referral and updates
     await expect(patient.getByRole("heading", { name: "Your summary" })).toBeVisible();
     await expect(patient.getByText("Clinical urgency: Unassessed")).toBeVisible();
     await expect(patient.getByRole("heading", { name: "Photo observations" })).toBeVisible();
-    await mkdir(screenshotDir, { recursive: true });
-    await patient.screenshot({ path: join(screenshotDir, `${testInfo.project.name}-patient-summary.png`), fullPage: true });
+    await savePublicDemoScreenshot(patient, testInfo.project.name, "assessment-summary.png");
 
     const unauthorized = await patient.request.get(`${api}/api/v1/professional/cases/${caseId}`);
     expect(unauthorized.status()).toBe(403);
@@ -99,16 +113,16 @@ test("guest patient journey, professional review, consented referral and updates
     await patient.getByRole("button", { name: "Find a demonstration facility" }).click();
     await expect(patient.getByRole("heading", { name: "Places to get care" })).toBeVisible();
     await expect(patient.getByText("Fictional Mainland Community Clinic")).toBeVisible();
+    await savePublicDemoScreenshot(patient, testInfo.project.name, "facility-map.png");
 
     const referralAction = patient.getByRole("button", { name: "Create simulated referral" }).first();
     await expect(referralAction).toBeDisabled();
     await signIn(clinician, "clinician");
     await expect(clinician.getByRole("heading", { name: "Case dashboard" })).toBeVisible();
+    await expect(clinician.getByRole("button", { name: new RegExp(complaint) })).toBeVisible();
+    await savePublicDemoScreenshot(clinician, testInfo.project.name, "professional-dashboard.png");
     await clinician.getByRole("button", { name: new RegExp(complaint) }).click();
     await expect(clinician.getByRole("heading", { name: "Evidence and source provenance" })).toBeVisible();
-    await clinician.locator(".case-detail").screenshot({
-      path: join(screenshotDir, `${testInfo.project.name}-clinician-case.png`),
-    });
     await clinician.getByLabel("Confirmed clinical urgency").selectOption("urgent");
     await clinician.getByRole("button", { name: "Save clinical review" }).click();
     await expect(clinician.getByRole("status")).toContainText("Professional review saved");

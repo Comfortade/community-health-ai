@@ -501,3 +501,31 @@ service deployment was performed.
   and no Git remote. GitHub Actions has not run. No repository-wide source
   license has been selected; the README records that as a publication decision.
   No push or public deployment occurred.
+
+## Final README, screenshots, and regression checkpoint (2026-12-29)
+
+- Refreshed the public README and captured five synthetic-only desktop views at
+  `docs/images/`: patient welcome, multimodal intake, assessment summary,
+  facility map, and professional dashboard. The facility screenshot uses the
+  local fictional map data; external map tiles were blocked for the capture.
+- Portable Pytest: **91 passed, 11 skipped** (six PostgreSQL and five opt-in
+  native model tests). Ruff, `uv lock --check`, and the frontend production
+  build passed.
+- PostgreSQL integration: **8 passed** after migrations on a separate temporary
+  Compose project. Alembic reported no schema drift. The old project database
+  volume was preserved after detecting that its existing password differs from
+  the newly generated ignored `.env`; no attempt was made to reset it.
+- Playwright: **8/8 passed** in desktop and mobile Chrome, using mock AI,
+  synthetic patient input, fictional facilities, and one-off credentials. The
+  temporary SQLite data, credentials, servers, and test database volume were
+  removed after the run. Browser screenshots required running installed Chrome
+  outside the sandbox because sandbox restrictions prevented Chrome from
+  launching.
+- All previously verified native model checks and their actual inference
+  metrics remain as listed above and in `docs/models.md`. They are separate from
+  this mocked browser run. No model, dataset, or dependency was downloaded in
+  this checkpoint.
+- History secret-pattern scan checked 26 reachable commits and found zero
+  matches. No author metadata was rewritten during this checkpoint. The working
+  tree still needs the final local publication checkpoint commit. GitHub-hosted
+  CI has not run because no remote is configured.

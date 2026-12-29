@@ -1,6 +1,10 @@
 """Application settings tests."""
 
+from pathlib import Path
+
 from app.core.config import Settings
+
+from scripts.configure_demo_credentials import main as configure_demo_credentials
 
 
 def test_settings_load_from_environment(monkeypatch) -> None:
@@ -44,3 +48,31 @@ def test_model_paths_and_mode_use_documented_environment_names(monkeypatch) -> N
     assert settings.inference_mode == "local"
     assert str(settings.qwen_model_path) == ".tools/qwen-test-path"
     assert str(settings.whisper_pidgin_path) == ".tools/pidgin-test-path"
+
+
+def test_demo_credential_setup_is_private_and_idempotent(tmp_path, monkeypatch, capsys) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    monkeypatch.chdir(tmp_path)
+    Path(".env.example").write_text(
+        (repository / ".env.example").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
+    configure_demo_credentials()
+    first = Path(".env").read_text(encoding="utf-8")
+    first_output = capsys.readouterr().out
+    assert "no credentials were printed" in first_output
+    accounts = next(
+        line.partition("=")[2]
+        for line in first.splitlines()
+        if line.startswith("DEMO_PROFESSIONAL_ACCOUNTS=")
+    )
+    clinician, facility = accounts.split(",")
+    assert clinician.endswith(":reviewer")
+    assert facility.endswith(":synthetic-lagos-demo-001")
+    assert len(clinician.partition(":")[0]) >= 40
+    assert len(facility.partition(":")[0]) >= 40
+    assert Path(".env").stat().st_mode & 0o777 == 0o600
+
+    configure_demo_credentials()
+    assert Path(".env").read_text(encoding="utf-8") == first
+    assert accounts not in capsys.readouterr().out
