@@ -6,9 +6,16 @@ from app.models import Facility, FacilityAvailability
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-PATIENT = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
-CLINICIAN = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
-FACILITY = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
+from tests.auth_fixtures import (
+    CLINICIAN_HEADERS,
+    FACILITY_HEADERS,
+    PATIENT_HEADERS,
+    PROFESSIONAL_ACCOUNTS,
+)
+
+PATIENT = PATIENT_HEADERS
+CLINICIAN = CLINICIAN_HEADERS
+FACILITY = FACILITY_HEADERS
 
 
 def observation(evidence_id: str, concept: str, value: str) -> dict:
@@ -31,7 +38,9 @@ def test_full_synthetic_patient_to_facility_workflow(
     client: TestClient, db_session: Session
 ) -> None:
     app.dependency_overrides[get_settings] = lambda: Settings(
-        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock"
+        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock",
+        demo_patient_token=PATIENT_HEADERS["Authorization"].removeprefix("Bearer "),
+        demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
     )
     patient = client.post(
         "/api/v1/patients",

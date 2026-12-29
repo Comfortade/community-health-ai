@@ -786,3 +786,73 @@ Updated: 2026-12-28. Stages 1–10 are complete. Local Stage 10 commits include
   the Vite route responded after restart; the API remains in local inference
   mode. Exact next action: refresh `http://127.0.0.1:5173` to see the updated
   choices.
+
+## GitHub publication preparation (in progress)
+
+### Completed
+
+- Replaced the README with current project scope, architecture diagram, stack,
+  patient/professional workflow, safety limits, model measurements, attribution,
+  setup and test instructions. Added four fresh desktop/mobile screenshots from
+  the synthetic mock-mode Playwright journey.
+- Removed built-in patient and professional bearer credentials from runtime,
+  frontend, sample environment, tests and CI source. Automated tests now generate
+  random process-local credentials; CI masks generated credentials. PostgreSQL
+  Compose no longer has a sample-password fallback. Default local storage uses
+  ignored SQLite under `.tools/`.
+- Added ignores for downloaded dataset formats and local SQLite files. Pinned
+  `actions/setup-python` by immutable commit and removed browser-report upload.
+- Verification after changes: Pytest **90 passed, 11 optional tests skipped**;
+  PostgreSQL integration **8 passed**; Alembic detected no upgrade operations;
+  Ruff and `uv lock --check` passed; frontend production build passed; Playwright
+  passed **8/8** desktop/mobile synthetic browser tests, including the blank
+  professional-credential login check.
+- Ran all five cached native model tests outside the sandbox. Whisper English,
+  African Voices Naija, Qwen3.5-2B, MedGemma 1.5 4B and multilingual E5 all passed
+  structured-output and unload checks. Latest latency/RSS are recorded in
+  `docs/models.md` and the README. No model or dependency was downloaded or
+  installed during this continuation.
+- The PostgreSQL password was only read into memory for the integration command;
+  command output redacted it. Temporary SQLite test data and temporary servers
+  were removed after browser verification. The user-facing development servers
+  remain on their existing loopback ports.
+
+### Files and verification record
+
+- Created `tests/auth_fixtures.py`, `tests/__init__.py`, and four committed-ready
+  synthetic screenshots under `docs/assets/screenshots/`.
+- Modified `README.md`, `.env.example`, `.gitignore`, `docker-compose.yml`,
+  `.github/workflows/ci.yml`, backend settings/auth, frontend login and browser
+  tests, test settings/fixtures, `docs/models.md`, this report/checkpoint, and
+  Ruff formatting in the affected test imports and two migration files.
+- Dependencies installed: **none**. Model or dataset downloads: **none**. The
+  already cached approved model artifacts and pinned Whisper converter were used.
+- Final checks passed: 90 portable Pytest tests; 8 PostgreSQL integration tests;
+  8 desktop/mobile Playwright cases; 5 native model smoke tests; Ruff; uv lock
+  check; frontend production build; PostgreSQL Alembic drift check.
+- Resolved during verification: initial pytest had one stale default-DB
+  assertion; the first Playwright attempts exposed the expected required-field
+  test fixture, CORS, and regex-locator issues. These were corrected and the
+  final runs above passed. No final test failure remains.
+
+### Active task
+
+- Scrub historical placeholder credentials and the sample database password from
+  local Git history, verify tracked files and all remaining reachable objects,
+  then create the final local publication-preparation commit.
+
+### Pending
+
+- GitHub-hosted CI has not run because this local repository has no remote; no
+  remote was added and nothing was pushed. CI can run after the user approves
+  GitHub publication and configures a repository.
+- Manual project limitations remain: native-speaker Pidgin review, actual
+  Safari/iOS media testing, clinical protocol validation, and independent
+  facility status/capability verification.
+
+### Exact next action
+
+- Rewrite local Git history to remove the old hardcoded demo credentials and
+  sample DB password; remove backup refs/reflogs that preserve the pre-scrub
+  commits; scan all reachable commits and tracked files; then commit and verify
+  the final publication checkpoint locally.

@@ -15,7 +15,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - uses: actions/setup-python@v7.0.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
       - run: uv sync --locked
@@ -29,12 +29,13 @@ jobs:
       DATABASE_URL: sqlite+pysqlite:///${{ github.workspace }}/.tools/browser-e2e.sqlite
       UPLOAD_STORAGE_DIR: ${{ github.workspace }}/.tools/browser-e2e-uploads
       VITE_API_URL: http://127.0.0.1:8765
+      INFERENCE_MODE: mock
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - uses: actions/setup-python@v7.0.0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -52,6 +53,20 @@ jobs:
           mkdir -p .tools
           uv run python scripts/init_browser_test_db.py
           uv run python scripts/seed_demo_facilities.py
+      - name: Generate short-lived synthetic test credentials
+        run: |
+          python3 - <<'PY'
+          import os
+          import secrets
+          clinician = secrets.token_urlsafe(32)
+          facility = secrets.token_urlsafe(32)
+          print(f"::add-mask::{clinician}")
+          print(f"::add-mask::{facility}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"CHAI_TEST_CLINICIAN_TOKEN={clinician}\n")
+              env_file.write(f"CHAI_TEST_FACILITY_TOKEN={facility}\n")
+              env_file.write(f"DEMO_PROFESSIONAL_ACCOUNTS={clinician}:reviewer,{facility}:synthetic-lagos-demo-001\n")
+          PY
       - name: Start loopback-only API and frontend
         run: |
           uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 > .tools/ci-api.log 2>&1 &
@@ -66,10 +81,3 @@ jobs:
           exit 1
       - run: npm run test:e2e
         working-directory: frontend
-      - name: Upload browser report
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: playwright-report
-          path: frontend/playwright-report/
-          if-no-files-found: ignore

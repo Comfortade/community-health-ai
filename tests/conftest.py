@@ -11,6 +11,8 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from tests.auth_fixtures import PATIENT_HEADERS, PATIENT_TOKEN, PROFESSIONAL_ACCOUNTS
+
 
 @pytest.fixture
 def db_session() -> Generator[Session, None, None]:
@@ -43,9 +45,10 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 
     app.dependency_overrides[get_db] = override_database
     app.dependency_overrides[get_settings] = lambda: Settings(
-        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock"
+        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock",
+        demo_patient_token=PATIENT_TOKEN,
+        demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
     )
-    headers = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
-    with TestClient(app, headers=headers) as test_client:
+    with TestClient(app, headers=PATIENT_HEADERS) as test_client:
         yield test_client
     app.dependency_overrides.clear()

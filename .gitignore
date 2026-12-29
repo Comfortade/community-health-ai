@@ -31,5 +31,14 @@ tmp/uploads/
 data/uploads/
 data/private/
 data/sensitive/
+data/datasets/
+datasets/
 *.sqlite3
 *.db
+*.sqlite
+*.parquet
+*.feather
+*.shp
+*.gpkg
+*.geojson
+*.csv

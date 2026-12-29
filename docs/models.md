@@ -70,7 +70,7 @@ The model cache is under ignored `.tools/` and is intentionally not committed.
   A gated model is not considered approved for download merely because a
   public quantized conversion exists.
 
-## Native inference results (2026-12-28)
+## Native inference results (2026-12-29)
 
 Each check ran in a fresh serial process outside the sandbox on the Apple M5,
 using only already cached approved checkpoints and synthetic inputs. Whisper
@@ -82,10 +82,12 @@ cached revisions with the official MLX Whisper converter pinned at commit
 
 | Model | Result | Latency | Process peak RSS | Output and lifecycle |
 |---|---:|---:|---:|---|
-| `openai/whisper-small` | Pass | 1,524.6 ms | 794,361,856 bytes (758 MiB) | Transcript and timed segments; unloaded |
-| `Africanvoice/african_voices_naija_small` | Pass | 1,173.7 ms | 763,691,008 bytes (728 MiB) | Transcript and timed segments; unloaded |
-| `Qwen/Qwen3.5-2B` | Pass | 5,335.0 ms | 1,485,553,664 bytes (1,417 MiB) | Structured facts with exact source references; unloaded |
-| `google/medgemma-1.5-4b-it` via the pinned MLX 4-bit conversion | Pass | 6,515.6 ms | 1,777,844,224 bytes (1,695 MiB) | Structured visible observations/limitations; unloaded |
+| `openai/whisper-small` | Pass | 2,212.2 ms | 558,940,160 bytes (533 MiB) | Transcript and timed segments; unloaded |
+| `Africanvoice/african_voices_naija_small` | Pass | 1,603.1 ms | 717,438,976 bytes (684 MiB) | Transcript and timed segments; unloaded |
+| `Qwen/Qwen3.5-2B` | Pass | 6,934.0 ms | 846,528,512 bytes (807 MiB) | Structured facts with exact source references; unloaded |
+| `google/medgemma-1.5-4b-it` via the pinned MLX 4-bit conversion | Pass | 6,666.2 ms | 1,944,813,568 bytes (1,855 MiB) | Structured visible observations/limitations; unloaded |
+| `intfloat/multilingual-e5-small` (query) | Pass | 3,250.1 ms | 949,796,864 bytes (906 MiB) | Normalized 384-dimensional vector; unloaded |
+| `intfloat/multilingual-e5-small` (passage) | Pass | 78.6 ms | 953,319,424 bytes (909 MiB) | Normalized 384-dimensional vector; unloaded |
 
 Latency is measured around the manager call, including lazy loading when it
 happens within that call. Peak RSS is the process high-water mark, including the
@@ -97,11 +99,24 @@ GPU is available to an unsandboxed local process. WAV is handled in-process;
 MP3/FLAC/Ogg still require an external decoder such as FFmpeg, which was not
 installed.
 
-E5 local inference on PyTorch MPS was verified with synthetic text. The cold
-query call, including lazy model load, took 4,671.5 ms; the warm passage call
-took 75.5 ms. Process peak RSS was 799,424,512 bytes (762 MiB). Both returned
-finite unit-length 384-dimensional vectors. Synthetic hybrid retrieval ranked a
-wrist-related passage above an unrelated ankle passage.
+The query and passage E5 calls ran in one fresh process. Measurements include
+their own provider/runtime setup and the process RSS high-water mark after each
+operation. Both outputs were finite, normalized, 384-dimensional vectors.
+Synthetic hybrid retrieval had previously ranked a wrist-related passage above
+an unrelated ankle passage.
+
+## Attribution
+
+The African Voices Naija Small model card requests citation of EqualyzAI and the
+African Voices Team (2025). Its model card describes the checkpoint as a
+fine-tune of OpenAI Whisper Small on the African Voices Naija dataset; credit
+both the fine-tuning work and its base model when describing or redistributing
+use. See the [model card citation details](https://huggingface.co/Africanvoice/african_voices_naija_small#citation).
+
+GRID3 Nigeria Health Facilities v4.0 is attributed to GRID3 under CC BY 4.0;
+the source dataset is not bundled in this repository. See
+[`docs/facility_data.md`](facility_data.md) for its source, version, import and
+record filtering notes.
 
 ## Sources
 

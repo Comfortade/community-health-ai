@@ -1,310 +1,247 @@
 # Community Health AI
 
-A research and engineering prototype for multilingual, multimodal injury intake,
-triage support, and healthcare navigation in Nigeria. It is designed for synthetic
-patient data and is not for clinical use.
+Community Health AI is a research prototype for multilingual, multimodal injury
+intake and healthcare navigation in Nigeria. It explores how a person can explain
+an injury in English or Nigerian Pidgin, add audio or an image, review what the
+system extracted, and prepare information for a healthcare professional.
 
-## Requirements
+**This is not a medical device or a clinical service.** It does not diagnose,
+autonomously triage, dispatch emergency services, or contact real hospitals. Use
+synthetic information only. A healthcare professional must review every case.
+If an injury may be an emergency, seek emergency care directly; do not wait for
+this software or an online referral.
 
-- macOS or Linux with Python 3.11 available through uv
-- uv 0.14 or later
+## What works
 
-For the current workspace, uv is installed in the ignored `.tools/uv` directory.
-Commands below use that project-local copy. If it is missing, bootstrap it into the
-project without a system-wide install:
+- Mobile-responsive patient and professional portals in English and Nigerian
+  Pidgin, with a guest patient session and age-range choices.
+- Text, WAV audio, and image intake; transcript correction; structured evidence
+  with source and model provenance; follow-up questions and resumable cases.
+- Explicit professional review, consent-based matching against local facility
+  records, simulated referrals, and facility journey milestones.
+- REST APIs and Server-Sent Events (SSE) for portal updates.
+- A mock inference mode for deterministic testing and a local-first model mode
+  for the approved checkpoints. The UI reports which mode is active.
+- PostgreSQL/PostGIS/pgvector migrations and integration coverage. SQLite is
+  available for a lightweight local demonstration.
 
-```sh
-python3 -m pip install --target .tools/uv uv
+The facility dataset and facility matching are informational. Imported records
+do not verify whether a facility is open, capable, available, or appropriate for
+a particular injury. The demo referral, acceptance, notification, and journey
+states are stored locally and simulated.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  P[Patient portal<br/>React + TypeScript] -->|REST / SSE| API[FastAPI modular monolith]
+  C[Clinician and facility portals] -->|REST / SSE| API
+  API --> IN[Intake and case services]
+  IN --> WF[LangGraph workflow]
+  WF --> FU[Structured late fusion<br/>source-linked observations]
+  FU --> AD[Provider-independent adapters]
+  AD --> ASR[Whisper Small<br/>English]
+  AD --> PCM[African Voices<br/>Naija Small]
+  AD --> LLM[Qwen3.5-2B]
+  AD --> VIS[MedGemma 1.5 4B]
+  API --> DB[(PostgreSQL<br/>PostGIS + pgvector)]
+  API --> RET[Hybrid keyword/vector retrieval]
+  RET --> E5[Multilingual E5 Small]
+  API --> FAC[Facility matching and simulated referrals]
+  FAC --> ROUTE[OSRM adapter<br/>synthetic coordinates only]
 ```
 
-## Install
+Models run locally on compatible Apple Silicon hardware when installed and
+available. The repository contains adapters and instructions, not model weights.
+Tests use explicit mock providers; mock results are identified as such.
 
-From the repository root:
+## Technology
 
-```sh
-UV_CACHE_DIR=.tools/cache UV_PYTHON_INSTALL_DIR=.tools/python \
-  PYTHONPATH=.tools/uv python3 -m uv sync --python 3.11
-```
+| Area | Stack |
+|---|---|
+| Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy, Alembic, Psycopg, HTTPX |
+| Workflow and retrieval | LangGraph, structured multimodal fusion, keyword + vector retrieval |
+| Data | PostgreSQL, PostGIS, pgvector; SQLite for lightweight demos and tests |
+| Frontend | React, TypeScript, Vite, Leaflet |
+| Interfaces | REST, Server-Sent Events |
+| Local inference | MLX adapters on Apple Silicon; optional PyTorch/MPS or CPU E5 path |
+| Quality and CI | Pytest, Ruff, Playwright, GitHub Actions, Docker Compose |
+| Mapping and routing | OpenStreetMap tiles; OSRM only for explicitly synthetic locations |
 
-uv uses the `.python-version` pin and creates or updates `.venv`. Copy
-`.env.example` to `.env` and adjust local settings if needed. The API can run
-without a database connection; database access is opened only when a service
-requests a session.
+## Models and measured inference
 
-Start the pinned ARM64 PostgreSQL 17/PostGIS/pgvector development service. It
-binds only to loopback and stores data in a Docker named volume:
+The following measurements were recorded on an Apple Silicon M5 Mac with 16 GB
+unified memory, using short synthetic inputs and one model per process. Latency
+includes lazy loading where it occurred. RSS is the operating-system process
+high-water mark, not memory attributable only to model weights. These are smoke
+measurements, not throughput or clinical-quality benchmarks.
 
-```sh
-docker compose up -d db
-```
+| Purpose and model | Access / license | Smoke latency | Process peak RSS |
+|---|---|---:|---:|
+| English speech — [Whisper Small](https://huggingface.co/openai/whisper-small) | Apache-2.0, public | 2.21 s | 558,940,160 B |
+| Nigerian Pidgin speech — [African Voices Naija Small](https://huggingface.co/Africanvoice/african_voices_naija_small) | Apache-2.0, public | 1.60 s | 717,438,976 B |
+| Language understanding — [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | Apache-2.0, public | 6.93 s | 846,528,512 B |
+| Visual evidence — [MedGemma 1.5 4B](https://huggingface.co/google/medgemma-1.5-4b-it) | Gated; Health AI Developer Foundations terms apply; approved 4-bit MLX conversion used | 6.67 s | 1,944,813,568 B |
+| Embeddings — [Multilingual E5 Small](https://huggingface.co/intfloat/multilingual-e5-small), query | MIT, public | 3.25 s | 949,796,864 B |
+| Embeddings — Multilingual E5 Small, passage | MIT, public | 79 ms | 953,319,424 B |
 
-The `.env.example` database password is a local development placeholder only.
-Apply the database schema:
+A separate actual-model synthetic Pidgin workflow used African Voices, Qwen, and
+MedGemma together. It completed in 46.6 seconds and produced seven structured
+observations from six evidence records. This is distinct from the browser suite,
+which uses mock AI to keep tests repeatable. See [the implementation report](docs/implementation_report.md)
+and [model revisions, licenses, and provenance](docs/models.md) for context.
 
-```sh
-.venv/bin/alembic upgrade head
-```
+Model artifacts are not included in this repository. To run local inference,
+obtain each model from its linked source, use its pinned revision in
+`docs/models.md`, and follow its license and access conditions. MedGemma requires
+the user to obtain access and accept the applicable terms. Do not commit model
+weights or credentials. The default install and test suite do not download models
+or require gated access.
 
-## Run the API
+## Patient and professional workflow
 
-```sh
-.venv/bin/python -m uvicorn app.main:app --app-dir backend --reload
-```
+1. A patient selects a language, enters a preferred name and age range, and
+   describes the concern in their own words.
+2. The patient can attach audio and an image. Speech is transcribed for patient
+   correction; visual and language outputs are kept as attributed evidence.
+3. The patient answers follow-up questions and reviews the summary. Urgency stays
+   **unassessed** unless a healthcare professional records a review.
+4. With separate consent to share case details and location, the patient can
+   search demonstration facilities. Matching can use the local GRID3 dataset;
+   synthetic facilities are clearly marked.
+5. A professional can review the case and record an urgency value. A referral
+   and its notifications are simulated. The facility portal can accept the
+   referral and record en-route, arrived, and admitted milestones.
 
-The development server listens on `http://127.0.0.1:8000` by default. To use the
-approved local verification port, pass `--host 127.0.0.1 --port 8765`. Useful
-endpoints:
+All sample content and automated workflow inputs are synthetic. No real hospital
+is contacted, no emergency response is initiated, and no paid API is used.
 
-- `GET /health`
-- `GET /api/v1/status`
-- `POST /api/v1/patients`
-- `POST /api/v1/cases`
-- `GET /api/v1/cases/{case_id}`
-- `POST /api/v1/cases/{case_id}/evidence`
-- `GET /api/v1/cases/{case_id}/evidence`
-- `GET /api/v1/cases/{case_id}/events`
-- `POST /api/v1/cases/{case_id}/process`
-- `POST /api/v1/cases/{case_id}/clarifications`
-- `GET /api/v1/cases/{case_id}/assessment`
-- `GET /api/v1/cases/{case_id}/status`
-- Interactive API schema at `/docs`
+## Screenshots
 
-Node.js 26.15.1 and npm 11.21.3 were installed with Homebrew after user approval.
-From `frontend`, install the locked dependencies and run the local UI:
+These desktop and mobile captures show synthetic patient and clinician flows
+with **Mock AI test mode** enabled. The map tiles are intentionally unavailable
+in the automated environment.
 
-```sh
-npm ci
-npm run dev
-```
+| Patient summary — desktop | Clinician review — desktop |
+|---|---|
+| ![Synthetic patient summary in desktop Chrome](docs/assets/screenshots/desktop-patient-summary.png) | ![Synthetic clinician review in desktop Chrome](docs/assets/screenshots/desktop-clinician-review.png) |
 
-The Vite app binds to `http://127.0.0.1:5173` and calls the API at
-`http://127.0.0.1:8765` by default. `VITE_API_URL` can override the local API
-address. Validate the production bundle with `npm run build`. Never expose the
-development server publicly.
+| Patient summary — mobile | Clinician review — mobile |
+|---|---|
+| ![Synthetic patient summary in mobile Chrome](docs/assets/screenshots/mobile-patient-summary.png) | ![Synthetic clinician review in mobile Chrome](docs/assets/screenshots/mobile-clinician-review.png) |
 
-Patient access starts at an account-free welcome screen. The backend issues a
-revocable, expiring HttpOnly guest-session cookie and restores the current
-patient and most recent case after a browser reload. The frontend never asks
-patients for or stores a patient token. Professional demo login remains separate
-and facility scoped. Normal API inference uses `INFERENCE_MODE=local` and the
-approved cached models. If models or Metal are unavailable, processing returns
-an error; it never silently uses mocks. `INFERENCE_MODE=mock` is for
-deterministic tests and is shown in the portal banner.
+## Installation and execution
 
-For repeatable end-to-end tests, keep the API and Vite running on those loopback
-ports, seed the fictional facilities, then run:
-
-```sh
-.venv/bin/python scripts/seed_demo_facilities.py
-cd frontend
-npm run test:e2e
-```
-
-The Playwright suite uses installed Google Chrome (`channel: "chrome"`) at
-desktop (1365×900) and mobile (390×844) viewports. It generates synthetic WAV
-and PNG inputs, drives patient/clinician/facility portals through review,
-referral and journey events, checks SSE updates and role boundaries, and saves
-screenshots and traces under ignored `frontend/test-results/`. No Playwright
-browser download is needed when Google Chrome is installed. GitHub Actions runs
-the journey on macOS with installed Chrome and an isolated SQLite test database.
-
-For a clean local SQLite browser database, stop any API on port 8765, then run
-this in one shell:
+Requirements: Python 3.11, uv, Node.js/npm, and Git. Docker is needed only for
+PostgreSQL/PostGIS integration tests. No model weights are needed for the
+mock-mode demonstration. Commands below run from the repository root.
 
 ```sh
+uv sync --locked
 mkdir -p .tools
-PYTHONPATH=backend DATABASE_URL=sqlite+pysqlite:///./.tools/browser-e2e.sqlite \
-  .venv/bin/python scripts/init_browser_test_db.py
-PYTHONPATH=backend DATABASE_URL=sqlite+pysqlite:///./.tools/browser-e2e.sqlite \
-  .venv/bin/python scripts/seed_demo_facilities.py
-PYTHONPATH=backend DATABASE_URL=sqlite+pysqlite:///./.tools/browser-e2e.sqlite \
-  UPLOAD_STORAGE_DIR=.tools/browser-e2e-uploads \
+```
+
+Start a local mock-mode API and frontend in separate terminals:
+
+```sh
+INFERENCE_MODE=mock \
   .venv/bin/python -m uvicorn app.main:app --app-dir backend \
   --host 127.0.0.1 --port 8765
 ```
 
-Run `npm run dev -- --host 127.0.0.1 --port 5173` in `frontend` in a second
-shell, then `npm run test:e2e`. Professional demo credentials are local synthetic
-placeholders; patients use guest access.
+```sh
+cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173
+```
 
-## Stage 7: urgency and facility matching foundation
+Open `http://127.0.0.1:5173`. The API is at `http://127.0.0.1:8765`, with
+interactive documentation at `/docs`. The patient flow uses a revocable guest
+session. Professional login requires a credential supplied by the local
+operator; there are no built-in credentials. Configure
+`DEMO_PROFESSIONAL_ACCOUNTS` in an untracked `.env` using privately generated
+values before using the professional portals. Never use the demonstration
+authentication scheme for a public deployment.
 
-Clinical urgency is represented separately from suspected injury categories:
-`unassessed`, `immediate`, `urgent`, `lower_assessed_urgency`, and `uncertain`.
-No clinical rules are configured. Only an explicitly synthetic fixture or a
-clinician review may assign an assessed value; assignment records a versioned
-protocol trace and requires an override reason when changing an existing value.
-
-Facility matching uses source-labelled records and PostGIS radius search. The
-idempotent importer accepts a user-provided CSV plus explicit column mappings.
-[GRID3 Nigeria Health Facilities v4.0](https://data.grid3.org/datasets/GRID3::grid3-nga-health-facilities-v4-0)
-is listed under CC BY 4.0 and covers all 36 states and the FCT. The local import
-contains 58,529 records with usable location data; 11,706 source records without
-usable coordinates or IDs are not spatially indexed. GRID3 v3.0 remains preserved
-as a fallback, while matching prefers v4. Neither version establishes current
-facility operation, capabilities or availability. Fictional Lagos facilities
-remain for synthetic demonstrations. See
-[facility data provenance](docs/facility_data.md).
-OSRM routing refuses locations unless explicitly synthetic; automated tests use
-a mock router. Real patient coordinates are not sent to external routing.
-
-To resume or start the official v3.0 fallback download, run
-`.venv/bin/python scripts/download_grid3_ranges.py`. It preserves the existing
-partial file, requests verified byte ranges from the HDX resource in parallel,
-and keeps completed data and temporary ranges below ignored `.tools/`. To fetch
-and import the current v4 release, run
-`.venv/bin/python scripts/download_grid3_v4.py`, followed by
-`PYTHONPATH=backend .venv/bin/python scripts/import_grid3_v4.py` with the local
-database configured. The v4 fetcher validates item ID, layer fields, national
-coverage, count and checksum, and resumes verified feature pages. To import v3
-into the local database after migrations, run
-`.venv/bin/python scripts/import_grid3_facilities.py` with the configured
-`DATABASE_URL` and `PYTHONPATH=backend`.
-
-## Stage 8: simulated referral and notifications
-
-Run `scripts/seed_demo_facilities.py` after database migrations to add fictional
-facilities. Local professional demo bearer credentials are configurable with
-`DEMO_PROFESSIONAL_ACCOUNTS` in `.env`; the example
-values are public demo placeholders and must not be used as production secrets.
-The clinician reviewer token is `REMOVED_STATIC_DEMO_CREDENTIAL`, and the first facility token is
-`REMOVED_STATIC_DEMO_CREDENTIAL`.
-
-Consent is required before sharing case details or a location. PostGIS matching
-uses only an explicitly consented coordinate. OSRM receives only coordinates
-marked synthetic; actual coordinates do not go to external routing. The
-API exposes `POST /api/v1/facilities/search`, consent create/revoke, referral
-create/read/accept/decline/cancel, patient journey updates, clinician review,
-facility referral inbox, professional case detail, and scoped notification
-list/SSE endpoints. Referral and journey state are separate. All notification
-records are simulated. A clinician-confirmed `immediate` or `urgent` case can
-produce locally persisted simulated alerts to matched facility records after
-case-detail and location consent. These alerts are not sent to GRID3
-facilities or any external person. The alert tells recipients that it is a
-simulation and patients should not wait for digital acceptance.
-
-Use guest access for patient intake and referral actions, the clinician review
-token for urgency confirmation, and a facility token only for that facility’s
-pending cases and milestones. SSE clients send `Last-Event-ID` to resume from a
-prior integer event sequence. Professional credentials remain local demo
-credentials, not production identity. There is no real hospital dispatch or
-external notification provider.
-
-Patient and case creation accept JSON. Evidence creation accepts multipart form
-data: use `modality=text` with a `content` field, or `modality=audio`/`image` with
-one `upload` file. Supported audio containers are WAV, MP3, FLAC and Ogg; supported
-images are JPEG, PNG and WebP. Upload bytes are bounded by `MAX_UPLOAD_BYTES`
-(10 MiB by default), file content is checked against its extension, and images are
-re-encoded without carrying metadata. Files stay under the ignored private
-`UPLOAD_STORAGE_DIR` (default `data/uploads`) with generated names and restrictive
-local permissions.
-
-## Test and lint
+To use PostgreSQL/PostGIS/pgvector, copy `.env.example` to the ignored `.env`,
+set a private `POSTGRES_PASSWORD`, configure a PostgreSQL `DATABASE_URL`, then:
 
 ```sh
-.venv/bin/python -m pytest
+docker compose up -d db
+.venv/bin/alembic upgrade head
+```
+
+Compose binds PostgreSQL to loopback. The default application database is local
+SQLite under ignored `.tools/`; no password is embedded in source or configuration.
+
+For local model inference, install the optional inference dependencies described
+in `pyproject.toml`, acquire the exact approved model revisions listed in
+`docs/models.md`, and set `INFERENCE_MODE=local`. The model cache and converted
+artifacts belong under ignored `.tools/`. On Apple Silicon, the MLX adapters need
+native Metal access. The server fails explicitly if a configured local model is
+unavailable; it does not silently switch to mocks.
+
+## Tests, lint, and CI
+
+```sh
+.venv/bin/pytest -q
 .venv/bin/ruff check .
+cd frontend
+npm run build
+npm run test:e2e
 ```
 
-The portable suite uses in-memory SQLite. With Compose running, the PostgreSQL
-integration suite verifies live extensions, spatial/vector queries and checkpoint
-recovery using synthetic rows:
+The portable backend tests use isolated synthetic data and mock inference.
+PostgreSQL integration tests are optional and use the Compose service. Playwright
+uses installed Google Chrome, with desktop and mobile viewports, generated WAV
+and PNG inputs, and synthetic portal/referral workflows. It does not download a
+browser. GitHub Actions runs locked backend tests and lint, frontend production
+build, and browser tests against a temporary SQLite database and short-lived
+synthetic credentials. CI does not download model weights.
 
-```sh
-TEST_DATABASE_URL='postgresql+psycopg://community_health_ai@127.0.0.1:5432/community_health_ai' \
-  .venv/bin/python -m pytest -q tests/integration
-```
+For measured native smoke tests, see `scripts/native_model_smoke.py` and the
+commands in [the implementation report](docs/implementation_report.md). Those
+checks need the approved local artifacts and native inference runtime; they are
+separate from ordinary tests and are not a clinical evaluation.
 
-Local model smoke tests are opt-in and run one checkpoint per process. The four
-approved MLX model checks require the MLX extra and host Metal access. E5 uses
-local PyTorch MPS when available and CPU otherwise.
-For the cached MedGemma conversion:
+## Data attribution
 
-```sh
-CHAI_MEDGEMMA_MLX_PATH=.tools/hf-cache/models--mlx-community--medgemma-1.5-4b-it-4bit/snapshots/762746b7a72b0b68dd8fa3f9aea5dc3980674d23 \
-  .venv/bin/python -m pytest -m local_model tests/test_local_model_smoke.py -k medgemma
-```
+- Facility matching can use [GRID3 Nigeria Health Facilities v4.0](https://data.grid3.org/datasets/GRID3::grid3-nga-health-facilities-v4-0),
+  attributed to GRID3 and licensed CC BY 4.0. The source dataset is not committed;
+  download and import instructions and provenance are in [docs/facility_data.md](docs/facility_data.md).
+- Model names, source repositories, pinned revisions, licenses, and the
+  African Voices model attribution (EqualyzAI and African Voices Team, 2025)
+  are listed in [docs/models.md](docs/models.md).
+  Follow each source's attribution and access terms when redistributing or
+  deploying a model.
+- Generated tests use synthetic audio, images, names, complaints, and locations.
+  No private patient dataset is included.
 
-This optional check uses a generated synthetic image. It is not part of default
-tests or a clinical evaluation.
+## Clinical safety and known limits
 
-The approved multilingual E5-small snapshot is pinned to revision
-`614241f622f53c4eeff9890bdc4f31cfecc418b3` in `.tools/hf-cache`. To verify local
-embedding and synthetic retrieval on Apple Silicon:
+- This prototype does not diagnose, recommend treatment, or autonomously assign
+  clinical urgency. Its urgency state remains unassessed until a professional
+  review is recorded; the workflow does not encode a validated triage protocol.
+- AI output is evidence extraction for review, may be incorrect or incomplete,
+  and must not be treated as clinical truth. A user correction is preserved as
+  distinct evidence.
+- Referral notifications and facility milestones are simulated. No actual
+  hospital, emergency service, clinician, or patient is contacted.
+- The application is a local research prototype, not production-ready for
+  personal health information. Its demonstration authentication, storage,
+  retention, monitoring, availability, and governance controls are not suitable
+  for real care.
+- Nigerian Pidgin terminology needs review by a native speaker. Safari/iOS media
+  permissions and codecs need device testing. GRID3 records are not proof of
+  current operations or service availability.
 
-```sh
-CHAI_E5_MODEL_PATH=.tools/hf-cache/models--intfloat--multilingual-e5-small/snapshots/614241f622f53c4eeff9890bdc4f31cfecc418b3 \
-  .venv/bin/python -m pytest -s -q tests/test_local_model_smoke.py -k native_multilingual_e5_small
-```
+## Project license
 
-## Multimodal and workflow services
+There is no repository-wide `LICENSE` file yet. The model and dataset licenses
+listed above apply to those separate materials; they do not set a license for
+this project's source code. Confirm the project's source license before inviting
+reuse or contributions.
 
-The provider layer defines validated speech, language, vision and embedding
-contracts, test doubles, lazy model loading, serialized inference, timeouts and
-local MLX adapters for the approved model IDs. E5 query/passages use task
-prefixes, attention-mask mean pooling, 384 dimensions and L2 normalization.
-Model files live only in the
-ignored `.tools/hf-cache`; adapters require local paths and do not download files
-implicitly. See [docs/models.md](docs/models.md) for pinned revisions, licenses,
-artifact checks and cache locations. Native inference for the four approved
-models and local E5-on-MPS embeddings passed synthetic smoke checks outside the
-managed sandbox. After the user completed the gated terms, the pinned 4-bit MLX
-MedGemma conversion was downloaded to the ignored project cache and verified;
-its original BF16 shards were not downloaded.
-
-Structured evidence fusion preserves source observations, provenance and
-limitations, flags duplicates and conflicts, and distinguishes unknown,
-unavailable, negative and positive evidence. Hybrid retrieval combines keyword
-ranking with optional vector search and records section-level references. The
-LangGraph workflow validates and fuses evidence, requests bounded clarification,
-resumes by case ID, retrieves approved content and flags professional review.
-Urgency remains `unassessed`; retrieval has no authoritative corpus yet. Local
-embedding inference and pgvector persistence are verified with synthetic text.
-
-## Native Apple Silicon inference
-
-Native inference runs on the macOS host with Apple Silicon and Metal. The
-PostgreSQL Compose service is Linux ARM64 and has no Metal access; do not run
-these models inside that container. Models are cached locally and loaded one at
-a time. For the verified full synthetic audio/text/image workflow (which uses
-`say` and `afconvert` to generate speech and a generated geometric image):
-
-```sh
-CHAI_WHISPER_EN_MLX_PATH=.tools/native-mlx/english-whisper \
-  .venv/bin/python scripts/native_multimodal_workflow.py
-```
-
-It uses actual Whisper Small, Qwen3.5-2B and MedGemma 1.5 4B inference, records
-model latency and process peak RSS, unloads models sequentially, fuses evidence
-and resumes the review workflow. The measured process peak is cumulative across
-sequential model loads, not an isolated per-model maximum. These are engineering
-smoke checks, not medical validation. Mocked API/browser workflows are separate
-and do not run these models.
-
-## Current scope and limitations
-
-Stages 1–11 implement guest sessions requiring a name and age choice,
-patient-focused multimodal intake,
-local-first approved-model inference, consented location selection, imported
-GRID3 v4 facilities, clinician review and simulated referral updates. The
-complete mock browser journey passed in desktop/mobile Chrome; native checks
-and a separate actual-model multimodal run are documented in
-`docs/implementation_report.md`. The PostGIS database contains GRID3 v4 records
-with v3 preserved as fallback. Patients can choose “Prefer not to answer” for
-age. Adult choices are 18–29, 30–39, 40–49, 50–59, and 60–69, with a separate
-70-or-older option. The map’s external tiles may be unavailable
-offline. Pidgin copy still needs native-speaker review, and Safari/iOS recording
-and camera flows still need manual verification. Urgency remains unassessed
-unless a clinician assigns it in the synthetic demo. No real hospital contact,
-emergency dispatch, paid API or public deployment is included. Use synthetic
-patient information.
-
-## Development recovery
-
-Read [AGENTS.md](AGENTS.md), [docs/implementation_plan.md](docs/implementation_plan.md),
-and [docs/progress.md](docs/progress.md) before resuming work. Inspect Git history
-and working-tree changes, verify the recorded state, then continue at the first
-incomplete acceptance criterion. Preserve `.tools/` caches and uncommitted work.
-
-See [docs/architecture.md](docs/architecture.md) for the approved architecture,
-model plan, service boundaries, data flow, and staged implementation plan.
+See [architecture](docs/architecture.md), [implementation stages](docs/implementation_plan.md),
+[verified implementation report](docs/implementation_report.md), and the
+resumable checkpoint in [docs/progress.md](docs/progress.md).

@@ -18,9 +18,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-PATIENT = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
-FACILITY = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
-CLINICIAN = {"Authorization": "Bearer REMOVED_STATIC_DEMO_CREDENTIAL"}
+from tests.auth_fixtures import (
+    CLINICIAN_HEADERS,
+    FACILITY_HEADERS,
+    PATIENT_HEADERS,
+    PATIENT_TOKEN,
+    PROFESSIONAL_ACCOUNTS,
+)
+
+PATIENT = PATIENT_HEADERS
+FACILITY = FACILITY_HEADERS
+CLINICIAN = CLINICIAN_HEADERS
 
 
 def make_case(client: TestClient) -> str:
@@ -114,7 +122,9 @@ def test_nonsynthetic_consented_location_never_calls_osrm(
     client: TestClient, db_session: Session, monkeypatch
 ) -> None:
     app.dependency_overrides[get_settings] = lambda: Settings(
-        database_url="sqlite+pysqlite:///:memory:", osrm_base_url="https://routing.invalid"
+        database_url="sqlite+pysqlite:///:memory:", osrm_base_url="https://routing.invalid",
+        demo_patient_token=PATIENT_TOKEN,
+        demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
     )
     case_id = make_case(client)
     facility = make_facility(db_session)

@@ -18,6 +18,11 @@ async function signIn(page: Page, role: "patient" | "clinician" | "facility") {
   }
   await page.getByRole("button", { name: "Healthcare professional sign in" }).click();
   await page.getByLabel("Professional portal").selectOption(role);
+  const credential = role === "clinician"
+    ? process.env.CHAI_TEST_CLINICIAN_TOKEN
+    : process.env.CHAI_TEST_FACILITY_TOKEN;
+  if (!credential) throw new Error(`CHAI_TEST_${role.toUpperCase()}_TOKEN is required for browser tests`);
+  await page.getByLabel("Professional demo credential").fill(credential);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
 }
 
@@ -47,7 +52,7 @@ test("guest patient journey, professional review, consented referral and updates
   const patient = await browser.newPage();
   const clinician = await browser.newPage();
   const facility = await browser.newPage();
-  const complaint = `Synthetic browser wrist report ${testInfo.project.name} ${Date.now()}`;
+  const complaint = `Synthetic demo wrist report ${testInfo.project.name}`;
   const browserErrors: string[] = [];
   for (const page of [patient, clinician, facility]) {
     page.on("pageerror", (error) => browserErrors.push(error.message));
@@ -143,6 +148,18 @@ test("guest intake reports backend errors accessibly", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeVisible();
 });
 
+test("professional login requires an explicitly configured credential", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("heading", { name: "Welcome" }).waitFor();
+  await page.getByRole("button", { name: "Healthcare professional sign in" }).click();
+  const credential = page.getByLabel("Professional demo credential");
+  await expect(credential).toHaveValue("");
+  await expect(credential).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Enter a professional demo credential");
+  await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
+});
+
 test("guest intake exposes its pending session state", async ({ page }) => {
   await page.goto("/");
   await page.route(`${api}/api/v1/guest-sessions`, async (route) => {
@@ -150,6 +167,8 @@ test("guest intake exposes its pending session state", async ({ page }) => {
     await route.continue();
   });
   await page.getByRole("heading", { name: "Welcome" }).waitFor();
+  await page.getByLabel("First name or preferred name (required)").fill("Synthetic guest");
+  await page.getByLabel("Age range or preference (required)").selectOption("age_30_39");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("button", { name: "Starting…" })).toBeDisabled();
   await expect(page.getByRole("heading", { name: "How can we help you today?" })).toBeVisible();

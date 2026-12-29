@@ -19,9 +19,7 @@ class Settings(BaseSettings):
 
     app_name: str = "Community Health AI"
     app_env: str = "development"
-    database_url: str = (
-        "postgresql+psycopg://community_health_ai@localhost:5432/community_health_ai"
-    )
+    database_url: str = "sqlite+pysqlite:///./.tools/community-health-ai.sqlite"
     database_echo: bool = False
     cors_allowed_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     upload_storage_dir: Path = Path("data/uploads")
@@ -56,10 +54,8 @@ class Settings(BaseSettings):
         ),
         validation_alias=AliasChoices("CHAI_E5_MODEL_PATH", "E5_MODEL_PATH"),
     )
-    demo_patient_token: str = "REMOVED_STATIC_DEMO_CREDENTIAL"
-    demo_professional_accounts: str = (
-        "REMOVED_STATIC_DEMO_CREDENTIAL:reviewer,REMOVED_STATIC_DEMO_CREDENTIAL:synthetic-lagos-demo-001"
-    )
+    demo_patient_token: str = ""
+    demo_professional_accounts: str = ""
     osrm_base_url: str | None = None
 
 

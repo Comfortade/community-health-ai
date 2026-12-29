@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy.orm import Session
 
+from tests.auth_fixtures import PATIENT_TOKEN, PROFESSIONAL_ACCOUNTS
+
 
 def create_patient(client: TestClient) -> dict:
     """Create and return a synthetic patient through the public API."""
@@ -196,7 +198,10 @@ def test_image_upload_is_private_and_response_hides_storage_reference(
     patient = create_patient(client)
     case = create_case(client, patient["id"])
     storage_root = tmp_path / "private-uploads"
-    settings = Settings(_env_file=None, upload_storage_dir=storage_root, max_upload_bytes=2048)
+    settings = Settings(
+        _env_file=None, upload_storage_dir=storage_root, max_upload_bytes=2048,
+        demo_patient_token=PATIENT_TOKEN, demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
+    )
     client.app.dependency_overrides[get_settings] = lambda: settings
     image_data = io.BytesIO()
     Image.new("RGB", (2, 2), color="green").save(image_data, format="PNG")
@@ -228,6 +233,8 @@ def test_audio_upload_rejects_extension_content_mismatch(
         _env_file=None,
         upload_storage_dir=tmp_path / "private-uploads",
         max_upload_bytes=1024,
+        demo_patient_token=PATIENT_TOKEN,
+        demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
     )
     fake_audio = io.BytesIO()
     with wave.open(fake_audio, "wb") as audio:
@@ -253,6 +260,8 @@ def test_audio_upload_enforces_configured_size(client: TestClient, tmp_path: Pat
         _env_file=None,
         upload_storage_dir=tmp_path / "private-uploads",
         max_upload_bytes=8,
+        demo_patient_token=PATIENT_TOKEN,
+        demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
     )
     audio_data = io.BytesIO()
     with wave.open(audio_data, "wb") as audio:

@@ -19,7 +19,9 @@ def test_settings_have_safe_local_defaults() -> None:
     settings = Settings(_env_file=None)
 
     assert settings.app_env == "development"
-    assert settings.database_url.startswith("postgresql+psycopg://")
+    assert settings.database_url == "sqlite+pysqlite:///./.tools/community-health-ai.sqlite"
+    assert settings.demo_patient_token == ""
+    assert settings.demo_professional_accounts == ""
     assert settings.database_echo is False
     assert settings.cors_allowed_origins == "http://127.0.0.1:5173,http://localhost:5173"
 

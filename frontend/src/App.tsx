@@ -16,12 +16,6 @@ import { patientCopy } from "./translations";
 type Language = "en" | "pcm";
 type Login = { role: Role; token: string; language?: Language; patientId?: string; caseId?: string; complaint?: string; referralId?: string };
 
-const demoTokens: Record<Role, string> = {
-  patient: "REMOVED_STATIC_DEMO_CREDENTIAL",
-  clinician: "REMOVED_STATIC_DEMO_CREDENTIAL",
-  facility: "REMOVED_STATIC_DEMO_CREDENTIAL",
-};
-
 async function normalizeAudioForModels(file: File): Promise<File> {
   if (file.type === "audio/wav" || file.name.toLowerCase().endsWith(".wav")) return file;
   const context = new AudioContext();
@@ -57,7 +51,7 @@ export default function App() {
   const [login, setLogin] = useState<Login | null>(readLogin);
   const [checkingGuest, setCheckingGuest] = useState(() => readLogin() === null);
   const [role, setRole] = useState<Role>("patient");
-  const [token, setToken] = useState(demoTokens.patient);
+  const [token, setToken] = useState("");
   const [inferenceMode, setInferenceMode] = useState<"local" | "mock" | "unavailable">("unavailable");
   useEffect(() => {
     if (!login) return;
@@ -77,7 +71,7 @@ export default function App() {
   if (!login) {
     if (checkingGuest) return <main className="login-wrap" aria-live="polite">Checking your session…</main>;
     return (
-      <LoginPage role={role} token={token} setRole={(next) => { setRole(next); setToken(demoTokens[next]); }}
+      <LoginPage role={role} token={token} setRole={(next) => { setRole(next); setToken(""); }}
         setToken={setToken} onLogin={(next) => {
           sessionStorage.removeItem("notification-cursor");
           if (next.role !== "patient") {
@@ -121,6 +115,10 @@ function LoginPage(props: {
   const [error, setError] = useState("");
   async function continueToPortal() {
     if (props.role !== "patient") {
+      if (!props.token.trim()) {
+        setError("Enter a professional demo credential to continue.");
+        return;
+      }
       props.onLogin({ role: props.role, token: props.token.trim() });
       return;
     }
@@ -177,7 +175,8 @@ function LoginPage(props: {
             <option value="facility">Healthcare professional · facility</option>
           </select>
           <label htmlFor="token">Professional demo credential</label>
-          <input id="token" value={props.token} onChange={(event) => props.setToken(event.target.value)} />
+          <input id="token" type="password" autoComplete="off" required aria-required="true" value={props.token} onChange={(event) => props.setToken(event.target.value)} />
+          {error && <p className="error" role="alert">{error}</p>}
           <button className="primary full" onClick={() => void continueToPortal()}>Continue</button>
           <button className="quiet-button" onClick={() => props.setRole("patient")}>Patient access</button>
         </>}

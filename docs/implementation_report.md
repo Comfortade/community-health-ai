@@ -427,7 +427,7 @@ facility occurred.
 - PostgreSQL: Compose database healthy; `alembic upgrade head` succeeded;
   `alembic check` reported no schema drift; live PostgreSQL integration passed
   **8/8**.
-- Frontend: Playwright passed **6/6** desktop/mobile Chrome cases, including the
+- Frontend: Playwright passed **8/8** desktop/mobile Chrome cases, including the
   full synthetic patient journey, accessibility-visible errors/loading, evidence
   review, facility matching, referral lifecycle and original front/back body
   illustration. The tests explicitly used mock AI. Screenshots are saved at
@@ -470,3 +470,28 @@ The API and frontend are intended to remain bound to `127.0.0.1` for manual
 inspection. The API should run with `INFERENCE_MODE=local`; the browser test
 results above were produced in explicit mock mode. No remote Git push or public
 service deployment was performed.
+
+## GitHub publication verification (2026-12-29)
+
+- Re-ran the portable suite: **90 passed, 11 skipped**. The skips are six tests
+  that require PostgreSQL when run through the default suite and five opt-in
+  native model checks. Ran those separately: PostgreSQL **8 passed**, Alembic
+  reported no schema drift, and all five actual native model checks passed.
+- Latest isolated native measurements from the publication regression run:
+  Whisper Small 2,212.2 ms / 558,940,160 B; African Voices Naija Small
+  1,603.1 ms / 717,438,976 B; Qwen3.5-2B 6,934.0 ms / 846,528,512 B;
+  MedGemma 1.5 4B 6,666.2 ms / 1,944,813,568 B; E5 query 3,250.1 ms /
+  949,796,864 B and passage 78.6 ms / 953,319,424 B. Inputs were synthetic;
+  each model ran in a fresh process and passed output and unload assertions.
+- Ruff, `uv lock --check`, frontend production build and Playwright **8/8**
+  desktop/mobile browser tests passed. Playwright used explicit mock inference.
+  Four synthetic screenshots were copied into `docs/assets/screenshots/` for
+  the README.
+- Static built-in demo credentials and the example database password were
+  removed from current source/configuration. Unit and browser tests now use
+  generated credentials. GitHub Actions masks its per-run credentials, pins
+  setup-python by full commit SHA, and does not upload a browser report.
+- The repository contains no configured Git remote, so hosted Actions were not
+  triggered. No model weights or facility source dataset were added to Git.
+- Publication remains in progress while the old credential strings are scrubbed
+  from local Git history and the final tracked-file/history audit is completed.

@@ -7,6 +7,8 @@ from app.main import app
 from app.models.enums import PreferredLanguage
 from app.services.multimodal.fusion import EvidenceModality, EvidenceObservation, ObservationState
 
+from tests.auth_fixtures import PATIENT_TOKEN, PROFESSIONAL_ACCOUNTS
+
 
 def _observation(
     concept: str,
@@ -29,7 +31,9 @@ def _observation(
 
 def _create_case(client) -> str:
     app.dependency_overrides[get_settings] = lambda: Settings(
-        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock"
+        database_url="sqlite+pysqlite:///:memory:", inference_mode="mock",
+        demo_patient_token=PATIENT_TOKEN,
+        demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
     )
     patient_response = client.post(
         "/api/v1/patients",
@@ -103,6 +107,8 @@ def test_local_model_failure_does_not_fall_back_to_mock(client, tmp_path) -> Non
     app.dependency_overrides[get_settings] = lambda: Settings(
         database_url="sqlite+pysqlite:///:memory:",
         inference_mode="local",
+        demo_patient_token=PATIENT_TOKEN,
+        demo_professional_accounts=PROFESSIONAL_ACCOUNTS,
         qwen_model_path=tmp_path / "missing-approved-qwen",
     )
     evidence = client.post(

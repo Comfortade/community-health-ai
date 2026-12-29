@@ -29,9 +29,9 @@ from app.core.auth import DemoPrincipal, get_demo_principal, require_facility, r
 from app.core.config import Settings, get_settings
 from app.db.session import SessionLocal, get_db
 from app.models import (
+    AgeGroup,
     Assessment,
     AssessmentReviewStatus,
-    AgeGroup,
     CaseConsent,
     CaseEvent,
     CaseEventType,

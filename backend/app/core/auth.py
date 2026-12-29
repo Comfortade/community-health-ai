@@ -34,7 +34,7 @@ def get_demo_principal(
     """Resolve professional demo bearer credentials or a patient HttpOnly cookie."""
     if credentials is not None:
         token = credentials.credentials
-        if compare_digest(token, settings.demo_patient_token):
+        if settings.demo_patient_token and compare_digest(token, settings.demo_patient_token):
             return DemoPrincipal(subject="patient-demo", role="patient")
         for pair in settings.demo_professional_accounts.split(","):
             parts = pair.strip().split(":", 1)
